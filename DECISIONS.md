@@ -12,6 +12,8 @@
 - Stronger 27B models squeezed to about 6 GB were ruled out: they need patched llama.cpp builds without Vulkan support. MiniCPM5-15B was ruled out because it covers only English and Chinese.
 - llama.cpp is pinned to build b13648 and its checksum is verified by `scripts/fetch-llama.sh`.
 
+- The computer used for stages 3 to 6 does not have that file, and downloading it is over the 1 GB limit. The real-app runs use Qwen3 4B Instruct 2507 (Q4_K_M, 2.5 GB), which was already there. The graphics card was nearly full with another model server that was left alone, so the 4B model runs on the processor.
+
 ## Agent
 
 - The network gate is the real guarantee. A button that sends by script can show two cards: one for the button, one for the request.
@@ -20,7 +22,14 @@
 - Frames are not read. Any change to the page cancels an open approval.
 - The Thai menu link still asks, because loosening that would weaken a safety rule.
 - The agent has its own session, so people sign in there separately. Each task starts on a blank page.
-- After a task, the agent's tab can send data only within 10 seconds of real input from the person.
+- An approved button covers one form post: the same address, method, field names and values. Anything else the page sends, including requests from its scripts, gets its own card.
+- Your own clicks in the agent's tab during a task do not open the gate. A send to the same site shows a card instead. After a task, one real click or key press allows one request within 10 seconds, to the page's own site only.
+- The approve button always uses Inset's own words. The page's label is shown as a row on the card, because a page could otherwise label it "Cancel".
+- WebRTC, WebTransport, shared workers and service workers are removed from the agent's tab, including its frames and workers, because they do not pass through the request gate. Video calls therefore do not work in that tab. Your own tabs keep them.
+- Inset refuses to ask you a question from the model that mentions passwords, codes or card numbers.
+- Known limit: once you approve sharing a detail with a site, that site has it, and pages can still load images and frames from other sites. Blocking those would break most pages.
+- Known limit: opening an address on an allowed site needs no approval. A site that changes something on a plain link or address, without a pay, send or delete word on it, is not caught.
+- The agent is off by default and labelled Experimental. The results that met the bar came from Qwen3.5 9B on another computer and an older version of the engine, so they do not cover what ships.
 
 ## Browser
 
@@ -30,7 +39,7 @@
 - A page with unsaved work asks "Leave this page?" with Stay as the default. Electron otherwise refuses to leave without saying anything.
 - Spell checking is off in every session, because it downloads a dictionary from Google.
 - The packaged app starts through a small launcher that gives it a private cache folder. With the shared font cache on this computer, Thai, Hindi and emoji showed as empty boxes, and the setting has to be in place before the program starts.
-- The launcher also removes `--no-sandbox`, which the AppImage start script adds on computers without user namespaces. On those computers Inset does not start.
+- The launcher also removes `--no-sandbox` and similar arguments, and the program itself refuses to start with them. The AppImage start script adds that argument on computers without user namespaces. On those computers Inset does not start.
 
 ## Tests
 
