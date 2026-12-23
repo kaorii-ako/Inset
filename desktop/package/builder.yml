@@ -1,0 +1,57 @@
+appId: app.inset.browser
+productName: Inset
+copyright: ""
+directories:
+  output: release
+  buildResources: desktop/package
+files:
+  - out/desktop/**
+  - package.json
+  - "!node_modules"
+afterPack: desktop/package/after-pack.mjs
+npmRebuild: false
+publish: null
+electronLanguages: [en, en-US, th]
+toolsets:
+  appimage: 1.0.3
+linux:
+  target:
+    - target: AppImage
+      arch: x64
+  executableName: inset-browser
+  syncDesktopName: true
+  icon: desktop/package/icon.png
+  category: Network
+  synopsis: A browser with an agent that asks first
+  mimeTypes:
+    - x-scheme-handler/http
+    - x-scheme-handler/https
+  desktop:
+    entry:
+      Name: Inset
+      StartupWMClass: inset-browser
+      Keywords: browser;web;internet;
+  extraResources: &llama
+    - from: vendor/llama
+      to: llama
+      filter:
+        - llama-server
+        - libllama*.so*
+        - libggml*.so*
+        - libmtmd*.so*
+        - "!libggml-rpc.so"
+        - "!libllama-*-impl.so"
+        - libllama-server-impl.so
+        - LICENSE
+appImage:
+  artifactName: Inset-${version}-x64.AppImage
+  executableArgs: []
+mac:
+  target:
+    - target: dmg
+      arch: arm64
+  icon: desktop/package/icon.png
+  category: public.app-category.productivity
+  extraResources:
+    - from: vendor/llama
+      to: llama

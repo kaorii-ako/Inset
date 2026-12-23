@@ -1,4 +1,4 @@
-import { app, BaseWindow, clipboard, Menu, WebContentsView, type Input, type NavigationEntry, type WebContents } from 'electron'
+import { app, BaseWindow, clipboard, dialog, Menu, WebContentsView, type Input, type NavigationEntry, type WebContents } from 'electron'
 import { join } from 'node:path'
 import { isInternal, newTabUrl, toUrl } from '../src/shell/url.ts'
 import type { Browser } from './browser.ts'
@@ -307,6 +307,17 @@ export class Window {
     }
     contents.on('input-event', (_, { type }) => {
       if (['mouseDown', 'mouseUp', 'rawKeyDown', 'keyDown', 'gestureTap', 'touchEnd'].includes(type)) tab.usedAt = Date.now()
+    })
+    contents.on('will-prevent-unload', (event) => {
+      const choice = dialog.showMessageBoxSync(this.base, {
+        type: 'question',
+        message: 'Leave this page?',
+        detail: 'Changes you made may not be saved.',
+        buttons: ['Leave', 'Stay'],
+        defaultId: 1,
+        cancelId: 1,
+      })
+      if (choice === 0) event.preventDefault()
     })
     contents.on('enter-html-full-screen', () => {
       this.#pageFullScreen = true

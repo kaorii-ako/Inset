@@ -30,6 +30,16 @@ app.enableSandbox()
 app.setName('Inset')
 if (test) app.setPath('userData', test)
 if (process.platform === 'linux') app.setDesktopName('inset-browser.desktop')
+if (process.env.INSET_LAUNCHER) {
+  if (process.env.INSET_CACHE_HOME === undefined) delete process.env.XDG_CACHE_HOME
+  else process.env.XDG_CACHE_HOME = process.env.INSET_CACHE_HOME
+  delete process.env.INSET_LAUNCHER
+  delete process.env.INSET_CACHE_HOME
+}
+app.on('session-created', (created) => {
+  created.setSpellCheckerLanguages([])
+  created.setSpellCheckerEnabled(false)
+})
 protocol.registerSchemesAsPrivileged([{ scheme: 'inset-ui', privileges: { standard: true, secure: true } }])
 app.userAgentFallback = app.userAgentFallback.replace(/ (Electron|Inset|inset-browser)\/\S+/gi, '')
 

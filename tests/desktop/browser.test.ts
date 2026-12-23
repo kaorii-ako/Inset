@@ -4,7 +4,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { descendants } from '../../agent/tests/processes.ts'
 import { display, forget, freshData, launch, until, wait, type App } from './lib.ts'
-import { startPages } from './pages.ts'
+import { startPages, startUntrusted } from './pages.ts'
 
 const site = await startPages()
 const number = await display()
@@ -21,7 +21,7 @@ const check = async (name: string, run: () => Promise<unknown>) => {
     console.log('PASS', name)
   } catch (error) {
     failed++
-    console.log('FAIL', name, '|', String((error as Error).message).split('\n').slice(0, 4).join(' '))
+    console.log('FAIL', name, '|', String((error as Error).message).split('\n').slice(0, 16).join(' '))
     try {
       inset.shot(`fail-${name.replace(/\W+/g, '-').slice(0, 40)}`)
     } catch {
@@ -49,7 +49,7 @@ const inPage = async (x: number, y: number, button = 1) => {
   click(Math.round(box.x + x), Math.round(box.y + y), button)
 }
 
-inset = await launch(number, { data })
+inset = await launch(number, { data, args: ['--use-fake-device-for-media-stream'] })
 await inset.ui.getByRole('button', { name: 'Skip' }).click()
 await until('new tab focus', () => inset.ui.getByRole('main').getByRole('combobox').evaluate((node) => node === document.activeElement))
 
@@ -264,6 +264,87 @@ await check('settings change the theme', async () => {
   inset.shot('settings-dark')
   assert.ok(!/password/i.test(await inset.ui.locator('main').innerText()))
   await inset.ui.getByRole('radio', { name: 'Light' }).click()
+})
+
+group = 'guards'
+await check('a certificate that cannot be trusted stops the page', async () => {
+  const untrusted = await startUntrusted(data)
+  await go(`https://127.0.0.1:${untrusted.port}/`)
+  const main = inset.ui.locator('main')
+  await until('warning', async () => /isn't private/.test(await main.innerText()))
+  assert.equal(await main.getByRole('button', { name: 'Reload' }).count(), 0)
+  assert.equal(untrusted.asked(), 0)
+  inset.shot('certificate')
+  untrusted.close()
+})
+await check('a page with unsaved work asks before it is left', async () => {
+  await go(`127.0.0.1:${site.port}/unsaved`)
+  await title('Unsaved page')
+  await inPage(100, 160)
+  inset.tool('type', 'draft')
+  await until('typed', async () => (await (await page('/unsaved')).inputValue('#box')) === 'draft')
+  await go(`127.0.0.1:${site.port}/two`)
+  await wait(900)
+  inset.shot('unsaved')
+  key('Escape')
+  await wait(500)
+  assert.match(await current(), /Unsaved page/)
+  assert.equal(await (await page('/unsaved')).inputValue('#box'), 'draft')
+  await go(`127.0.0.1:${site.port}/two`)
+  await wait(900)
+  key('Tab')
+  key('Return')
+  await title('Second page')
+})
+await check('a page can ask yes or no', async () => {
+  await go(`127.0.0.1:${site.port}/alert`)
+  await title('Alert page')
+  ;(await page('/alert')).on('dialog', () => {})
+  await inPage(80, 160)
+  await wait(900)
+  inset.shot('confirm')
+  key('Return')
+  await title('answer true')
+})
+await check('a pinned site stays pinned after a restart', async () => {
+  const id = await inset.ui.evaluate(
+    () => new Promise<string>((resolve) => {
+      window.inset.onState((state) => resolve(state.activeId!))
+      window.inset.send({ type: 'ready' })
+    }),
+  )
+  await inset.app.evaluate(({ Menu }) => {
+    const build = Menu.buildFromTemplate
+    Menu.buildFromTemplate = (items) => {
+      items.find((item) => item.label === 'Pin tab')?.click?.(undefined as never, undefined, undefined as never)
+      Menu.buildFromTemplate = build
+      return { popup() {} } as never
+    }
+  })
+  await inset.ui.evaluate((id) => window.inset.send({ type: 'tabMenu', id }), id)
+  const pinned = () => inset.ui.evaluate(
+    () => new Promise<string[]>((resolve) => {
+      window.inset.onState((state) => resolve(state.tabs.filter((tab) => tab.pinned).map((tab) => tab.url)))
+      window.inset.send({ type: 'ready' })
+    }),
+  )
+  await until('pinned', async () => (await pinned()).some((url) => url.endsWith('/alert')))
+  inset.shot('pinned')
+  await inset.close()
+  inset = await launch(number, { data })
+  await until('still pinned', async () => (await pinned()).some((url) => url.endsWith('/alert')))
+})
+await check('the interface is separate from web pages', async () => {
+  key('ctrl+1')
+  const web = await page(String(site.port))
+  assert.deepEqual(await web.evaluate(() => [typeof (window as never as { inset?: unknown }).inset, typeof (globalThis as { require?: unknown }).require, typeof (globalThis as { process?: unknown }).process]), ['undefined', 'undefined', 'undefined'])
+  const kinds = await inset.app.evaluate(({ webContents }) => webContents.getAllWebContents().map((contents) => {
+    const { sandbox, contextIsolation, nodeIntegration } = (contents as never as { getLastWebPreferences(): Electron.WebPreferences }).getLastWebPreferences()
+    return { web: /^https?:/.test(contents.getURL()), sandbox, contextIsolation, nodeIntegration, preloads: contents.session.getPreloadScripts().length }
+  }))
+  assert.ok(kinds.some((kind) => kind.web))
+  for (const kind of kinds) assert.deepEqual([kind.sandbox, kind.contextIsolation, !!kind.nodeIntegration, kind.preloads], [true, true, false, 0])
+  assert.equal(await inset.ui.evaluate(() => typeof (window as never as { inset?: unknown }).inset), 'object')
 })
 await inset.close().catch((error) => {
   failed++

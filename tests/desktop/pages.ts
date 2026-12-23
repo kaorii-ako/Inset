@@ -1,4 +1,7 @@
+import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { createServer, type IncomingMessage } from 'node:http'
+import { createServer as createSecureServer } from 'node:https'
 
 export type Site = { port: number; log: { method: string; path: string; body: string }[]; close: () => void }
 const read = async (request: IncomingMessage) => {
@@ -20,6 +23,8 @@ const pages: Record<string, string> = {
   '/child': '<title>Child page</title><h1>Child</h1>',
   '/autopop': '<title>Auto popup</title><script>setTimeout(()=>open("/child"),2200)</script>',
   '/thai': '<title>ร้านอาหาร</title><meta charset="utf-8"><h1>สวัสดี</h1>',
+  '/unsaved': `<title>Unsaved page</title><input id="box" style="position:absolute;left:20px;top:140px;width:300px;height:40px"><script>onbeforeunload=(event)=>event.preventDefault()</script>`,
+  '/alert': `<title>Alert page</title><button style="position:absolute;left:20px;top:140px;width:160px;height:40px" onclick="document.title='answer '+confirm('Do it?')">Ask</button>`,
   '/probe': '<title>probe</title><h1>Probe</h1>',
 }
 
@@ -49,4 +54,16 @@ export async function startPages(): Promise<Site> {
       server.close()
     },
   }
+}
+
+export async function startUntrusted(folder: string): Promise<{ port: number; asked: () => number; close: () => void }> {
+  const [key, cert] = [`${folder}/key.pem`, `${folder}/cert.pem`]
+  execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', key, '-out', cert, '-days', '2', '-subj', '/CN=localhost'], { stdio: 'ignore' })
+  let asked = 0
+  const server = createSecureServer({ key: readFileSync(key), cert: readFileSync(cert) }, (_, response) => {
+    asked++
+    response.end('<title>Untrusted</title>')
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  return { port: (server.address() as { port: number }).port, asked: () => asked, close: () => server.close() }
 }
