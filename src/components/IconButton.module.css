@@ -1,0 +1,22 @@
+.button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--hit);
+  height: var(--hit);
+  border-radius: var(--r-control);
+  color: var(--muted);
+}
+
+.button:hover:enabled {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.button[aria-expanded='true'] {
+  color: var(--text);
+}
+
+.button:disabled {
+  color: var(--border-strong);
+}

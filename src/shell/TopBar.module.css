@@ -1,0 +1,20 @@
+.bar {
+  display: grid;
+  flex: none;
+  grid-template-columns: 1fr minmax(0, 560px) 1fr;
+  align-items: center;
+  gap: var(--s4);
+  height: 44px;
+  padding: 0 var(--s2) var(--s1) 0;
+}
+
+.side {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
+.end {
+  gap: var(--s4);
+  justify-content: flex-end;
+}

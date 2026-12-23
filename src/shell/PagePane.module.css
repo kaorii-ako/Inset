@@ -1,0 +1,41 @@
+.pane {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--r-pane);
+  background: var(--bg);
+}
+
+.notice {
+  flex: none;
+  padding: var(--s2) var(--s4);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  font: var(--type-label);
+  text-align: center;
+}
+
+.page {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border-radius: calc(var(--r-pane) - 1px);
+  container: page / inline-size;
+}
+
+.page > * {
+  animation: appear var(--slow);
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.page:focus-visible {
+  outline-offset: -2px;
+}

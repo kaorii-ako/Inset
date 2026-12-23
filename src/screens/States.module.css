@@ -1,0 +1,62 @@
+.page {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: var(--s7) var(--s5) var(--s9);
+}
+
+.page > h1,
+.section > h2 {
+  font: var(--type-h2);
+  letter-spacing: -0.02em;
+}
+
+.section {
+  margin-top: var(--s7);
+}
+
+.section > h2 {
+  font: var(--type-title);
+  letter-spacing: 0;
+}
+
+.grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s6) var(--s5);
+  margin-top: var(--s4);
+}
+
+.item {
+  width: 320px;
+}
+
+.item[data-wide] {
+  width: 100%;
+}
+
+.item figcaption {
+  margin-bottom: var(--s2);
+  color: var(--muted);
+  font: var(--type-small);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.menu ul {
+  position: static;
+}
+
+.shell,
+.agent,
+.pane {
+  display: flex;
+  height: 560px;
+}
+
+.pane {
+  height: 480px;
+}

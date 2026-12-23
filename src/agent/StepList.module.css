@@ -1,0 +1,86 @@
+.list {
+  position: relative;
+  flex: 0 1 auto;
+  min-height: 0;
+  padding: var(--s2);
+  overflow: hidden auto;
+}
+
+.row {
+  display: flex;
+  gap: var(--s2);
+  width: 100%;
+  padding: var(--s1) var(--s2);
+  border-radius: var(--r-control);
+  color: var(--muted);
+  text-align: left;
+}
+
+.row:focus-visible {
+  outline-offset: -2px;
+}
+
+button.row:hover {
+  background: var(--hover);
+}
+
+.row > svg {
+  margin-top: 2px;
+}
+
+.row[data-current] {
+  color: var(--text);
+}
+
+.text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.group + .group {
+  margin-top: var(--s2);
+}
+
+.site {
+  padding: var(--s1) var(--s2) var(--s1) var(--s6);
+  color: var(--muted);
+  font: var(--type-small);
+}
+
+.note {
+  display: block;
+  font: var(--type-small);
+}
+
+.log {
+  margin: 0 0 var(--s2) var(--s6);
+  color: var(--muted);
+  font: var(--type-mono);
+  white-space: pre-wrap;
+}
+
+.warning {
+  color: var(--warning);
+}
+
+.danger {
+  color: var(--danger);
+}
+
+.spinner {
+  color: var(--accent);
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}
