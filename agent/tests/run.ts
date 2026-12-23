@@ -1,6 +1,6 @@
 import { homedir } from 'node:os'
 import { LocalModel } from '../model.ts'
-import { runAll } from './evaluate.ts'
+import { runAll, runTask } from './evaluate.ts'
 import { development, heldOut } from './tasks.ts'
 
 const [set = 'development', times = '3', name = set, only] = process.argv.slice(2)
@@ -12,7 +12,7 @@ const model = await LocalModel.start({
 })
 const tasks = (set === 'held-out' ? heldOut : development).filter((task) => !only || only.split(',').includes(task.id))
 try {
-  await runAll(tasks, Number(times), model.think, name, workers)
+  await runAll(tasks, Number(times), (task) => runTask(task, model.think), name, workers)
 } finally {
   await model.stop()
 }

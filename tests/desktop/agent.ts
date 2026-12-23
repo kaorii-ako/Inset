@@ -10,7 +10,7 @@ import { freshData, launch, until, wait, type App } from './lib.ts'
 export type AgentApp = App & { think: { use?: Think }; state: () => Promise<State>; send: (command: object) => Promise<void> }
 export type Played = { status: string; result: string; blocked: string[]; cards: Approval[]; asked: string[]; steps: State['agent']['steps'] }
 
-export async function agentApp(number: number): Promise<AgentApp> {
+export async function agentApp(number: number, model?: string): Promise<AgentApp> {
   const think: AgentApp['think'] = {}
   const server = createServer(async (request, response) => {
     let body = ''
@@ -27,12 +27,14 @@ export async function agentApp(number: number): Promise<AgentApp> {
   const { port } = server.address() as { port: number }
   server.unref()
   const data = freshData()
-  const file = join(data, 'test-model.gguf')
-  writeFileSync(file, 'GGUF for tests')
+  const file = model ?? join(data, 'test-model.gguf')
+  if (!model) writeFileSync(file, 'GGUF for tests')
   const app = await launch(number, {
     data,
     focus: false,
-    env: { INSET_TEST_SERVER: `${process.cwd()}/tests/desktop/fake-llama.mjs`, INSET_TEST_THINK: `http://127.0.0.1:${port}`, INSET_TEST_MODEL: file },
+    env: model
+      ? { INSET_TEST_MODEL: file }
+      : { INSET_TEST_SERVER: `${process.cwd()}/tests/desktop/fake-llama.mjs`, INSET_TEST_THINK: `http://127.0.0.1:${port}`, INSET_TEST_MODEL: file },
   })
   const { ui } = app
   await ui.evaluate(() => {
@@ -44,7 +46,7 @@ export async function agentApp(number: number): Promise<AgentApp> {
   for (const { key, value } of person) await send({ type: 'detail', key, value })
   await send({ type: 'startModel' })
   const state = () => ui.evaluate(() => (window as unknown as { latest: State }).latest)
-  await until('the model', async () => (await state())?.model.state === 'running')
+  await until('the model', async () => (await state())?.model.state === 'running', 120_000)
   return { ...app, think, send, state }
 }
 
