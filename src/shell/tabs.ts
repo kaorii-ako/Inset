@@ -1,7 +1,15 @@
-import { hostOf, newTabUrl } from './url.ts'
+import { hostOf, isInternal, newTabUrl } from './url.ts'
 
 export type Tab = { id: string; urls: string[]; at: number; pinned?: boolean; group?: string }
-export type Tabs = { list: Tab[]; activeId?: string; agentId?: string; originId?: string; recent: string[]; nextId: number }
+export type Tabs = {
+  list: Tab[]
+  activeId?: string
+  agentId?: string
+  originId?: string
+  recent: string[]
+  history: boolean
+  nextId: number
+}
 
 export type TabsAction =
   | { type: 'open'; url: string }
@@ -10,6 +18,8 @@ export type TabsAction =
   | { type: 'go'; url: string }
   | { type: 'step'; by: -1 | 1 }
   | { type: 'agentStart' }
+  | { type: 'keepHistory'; on: boolean }
+  | { type: 'clearHistory' }
   | { type: 'agentGo'; url: string; show: boolean }
   | { type: 'redirect'; from: string; to: string }
 
@@ -37,7 +47,7 @@ function replace(tabs: Tabs, id: string | undefined, change: (tab: Tab) => Tab):
 }
 
 function remember(tabs: Tabs, url: string): Tabs {
-  if (url === newTabUrl || hostOf(url) === 'search.example') return tabs
+  if (!tabs.history || isInternal(url) || hostOf(url) === 'search.example') return tabs
   return { ...tabs, recent: [url, ...tabs.recent.filter((other) => other !== url)].slice(0, 6) }
 }
 
@@ -80,6 +90,10 @@ export function tabsReduce(tabs: Tabs, action: TabsAction): Tabs {
         agentId: tabs.agentId === action.id ? undefined : tabs.agentId,
       }
     }
+    case 'keepHistory':
+      return { ...tabs, history: action.on }
+    case 'clearHistory':
+      return { ...tabs, recent: [], list: tabs.list.map((tab) => ({ ...tab, urls: [urlOf(tab)], at: 0 })) }
     case 'agentStart':
       return { ...tabs, agentId: undefined, originId: tabs.activeId }
     case 'agentGo': {

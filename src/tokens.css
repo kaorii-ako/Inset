@@ -21,6 +21,7 @@
   --type-label: 500 13px/16px var(--sans);
   --type-small: 400 12px/16px var(--sans);
   --type-mono: 400 12px/16px var(--mono);
+  --type-h1: 500 56px/60px var(--sans);
   --type-h2: 500 28px/34px var(--sans);
 
   --s1: 4px;

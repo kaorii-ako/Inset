@@ -9,9 +9,10 @@ import { WindowControls } from '../components/WindowControls.tsx'
 import { Farefinder } from '../mock/pages/Farefinder.tsx'
 import { Northline } from '../mock/pages/Northline.tsx'
 import { describe, tripUrls } from '../mock/pages/routes.ts'
+import { begin, pay, planning, run, share, step4 } from '../mock/scenes.ts'
 import { startTabs } from '../mock/tabs.ts'
-import { plan, sampleTask } from '../mock/task.ts'
-import { newWorld, worldReduce, type Action, type World } from '../mock/world.ts'
+import { sampleTask } from '../mock/task.ts'
+import { newWorld, worldReduce, type World } from '../mock/world.ts'
 import { AddressField } from '../shell/AddressField.tsx'
 import { optionsFor, Suggestions } from '../shell/Omnibox.tsx'
 import { PagePane } from '../shell/PagePane.tsx'
@@ -19,20 +20,12 @@ import { Sidebar } from '../shell/Sidebar.tsx'
 import { urlOf } from '../shell/tabs.ts'
 import { TopBar } from '../shell/TopBar.tsx'
 import { NewTab } from './NewTab.tsx'
+import { Settings } from './Settings.tsx'
 import styles from './States.module.css'
 
-type Simple = Exclude<Action['type'], 'start' | 'observe' | 'message' | 'edit' | 'fail'>
-
 const none = () => {}
-const run = (world: World, ...types: Simple[]) =>
-  types.reduce((next, type) => worldReduce(next, { type }), world)
-const begin = (task: string) => worldReduce(newWorld, { type: 'start', task, ...plan(task) })
 const fail = (world: World, problem: 'site' | 'model' | 'offline') => worldReduce(world, { type: 'fail', problem })
 
-const planning = begin(sampleTask)
-const step4 = run(planning, 'planned', 'advance', 'advance', 'advance')
-const share = run(step4, 'advance', 'advance')
-const pay = run(share, 'approve', 'advance')
 const findOnly = begin('Find a direct flight from Bangkok to Osaka on 14 March under ฿12,000')
 
 type Extra = { modelRunning?: boolean; offline?: boolean; locked?: boolean; away?: boolean }
@@ -67,6 +60,7 @@ const views = startTabs.list.map((tab) => ({ ...tab, ...describe(urlOf(tab)) }))
 const recent = startTabs.recent.map((url) => ({ url, ...describe(url) }))
 const field = { sites: recent, agentBusy: false, onRun: none }
 const paid = run(pay, 'approve', 'settled')
+const settings = { onModel: none, history: true, onHistory: none, onClear: none }
 const trip = { offline: false, send: none, onNavigate: none }
 
 const pages: [string, string | undefined, ReactNode][] = [
@@ -76,6 +70,9 @@ const pages: [string, string | undefined, ReactNode][] = [
   ['Offline, page open', offlineText, <Farefinder view="compared" />],
   ['Offline, page not open', undefined, <Message text={offlineText} />],
   ['Page failed', undefined, <Message text="farefinder.example didn't load." action="Reload" onAction={none} />],
+  ['Settings', undefined, <Settings modelRunning agentActive={false} {...settings} />],
+  ['Settings, during a task', undefined, <Settings modelRunning agentActive {...settings} />],
+  ['Settings, model stopped', undefined, <Settings modelRunning={false} agentActive={false} {...settings} />],
   ['Passenger details', undefined, <Northline view="passenger" site={share.site} {...trip} />],
   ['Review and pay', undefined, <Northline view="payment" site={pay.site} {...trip} />],
   ['Booked', undefined, <Northline view="confirmed" site={paid.site} {...trip} />],
@@ -141,6 +138,7 @@ export function States() {
                 onActivate={none}
                 onClose={none}
                 onNewTab={none}
+                onSettings={none}
               />
             </div>
           </Item>

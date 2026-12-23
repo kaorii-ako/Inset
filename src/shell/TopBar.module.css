@@ -18,3 +18,14 @@
   gap: var(--s4);
   justify-content: flex-end;
 }
+
+@media (max-width: 767px) {
+  .bar {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--s2);
+  }
+
+  .end {
+    gap: var(--s1);
+  }
+}

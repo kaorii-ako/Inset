@@ -1,6 +1,6 @@
 import type { RefObject } from 'react'
 import { Omnibox, type Intent, type KnownSite } from './Omnibox.tsx'
-import { hostOf, newTabUrl } from './url.ts'
+import { hostOf, isInternal } from './url.ts'
 
 type Props = {
   url: string
@@ -15,7 +15,7 @@ export function AddressField({ url, ...rest }: Props) {
     <Omnibox
       variant="address"
       label="Address"
-      url={url === newTabUrl ? '' : url}
+      url={isInternal(url) ? '' : url}
       rest={hostOf(url)}
       {...rest}
     />

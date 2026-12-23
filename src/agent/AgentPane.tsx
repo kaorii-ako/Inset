@@ -1,5 +1,5 @@
 import { ArrowUp, Square } from 'lucide-react'
-import { useRef, useState, type Dispatch, type KeyboardEvent, type PointerEvent } from 'react'
+import { useRef, useState, type CSSProperties, type Dispatch, type KeyboardEvent, type PointerEvent } from 'react'
 import { brand } from '../brand.ts'
 import { Button } from '../components/Button.tsx'
 import { IconButton } from '../components/IconButton.tsx'
@@ -38,7 +38,7 @@ export function AgentPane(props: Props) {
     heading.current?.focus()
   }
   return (
-    <aside className={styles.frame} style={{ width }} aria-label="Agent">
+    <aside className={styles.frame} style={{ '--width': `${width}px` } as CSSProperties} aria-label="Agent">
       <Resizer width={width} onResize={props.onResize} />
       <div className={styles.pane}>
         <header className={styles.header}>

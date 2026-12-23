@@ -26,5 +26,6 @@ export const startTabs: Tabs = {
     'https://ledger.example/',
     'https://files.example/invoice',
   ],
+  history: true,
   nextId: 1,
 }

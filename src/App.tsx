@@ -1,14 +1,17 @@
-import { useEffect, useReducer, useRef, useState } from 'react'
+import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react'
 import { AgentPane, paneWidth } from './agent/AgentPane.tsx'
 import { announce, delay, isActive, modelText, offlineText } from './agent/machine.ts'
 import { Message } from './components/Message.tsx'
 import { commandFor, type Command } from './keymap.ts'
 import { PageView } from './mock/pages/PageView.tsx'
 import { describe, tripUrls, urlForStep } from './mock/pages/routes.ts'
+import { pay, payTabs } from './mock/scenes.ts'
 import { startTabs } from './mock/tabs.ts'
 import { plan, sampleTask } from './mock/task.ts'
 import { newWorld, worldReduce } from './mock/world.ts'
+import { readHistory, saveHistory } from './preferences.ts'
 import { NewTab } from './screens/NewTab.tsx'
+import { Settings } from './screens/Settings.tsx'
 import { AddressField } from './shell/AddressField.tsx'
 import { DemoMenu } from './shell/DemoMenu.tsx'
 import type { Intent } from './shell/Omnibox.tsx'
@@ -16,16 +19,27 @@ import { PagePane } from './shell/PagePane.tsx'
 import { Sidebar } from './shell/Sidebar.tsx'
 import { activeTab, tabsReduce, urlOf, type TabsAction } from './shell/tabs.ts'
 import { TopBar } from './shell/TopBar.tsx'
-import { hostOf, newTabUrl, searchUrl } from './shell/url.ts'
+import { hostOf, isInternal, newTabUrl, searchUrl, settingsUrl } from './shell/url.ts'
 import styles from './App.module.css'
 
 const narrow = window.matchMedia('(max-width: 1099px)')
+const phone = window.matchMedia('(max-width: 767px)')
+const atPay = new URLSearchParams(location.search).get('at') === 'pay'
 const settleMs = 1200
 
+function followPhone(onChange: () => void) {
+  phone.addEventListener('change', onChange)
+  return () => phone.removeEventListener('change', onChange)
+}
+
 export function App() {
-  const [{ agent, site }, dispatch] = useReducer(worldReduce, newWorld)
-  const [tabs, changeTabs] = useReducer(tabsReduce, startTabs)
-  const [agentOpen, setAgentOpen] = useState(true)
+  const onePane = useSyncExternalStore(followPhone, () => phone.matches)
+  const [{ agent, site }, dispatch] = useReducer(worldReduce, atPay ? pay : newWorld)
+  const [tabs, changeTabs] = useReducer(tabsReduce, atPay ? payTabs : startTabs, (tabs) => ({
+    ...tabs,
+    history: readHistory(),
+  }))
+  const [agentOpen, setAgentOpen] = useState(atPay || !onePane)
   const [focusCard, setFocusCard] = useState(false)
   const [viewed, setViewed] = useState(false)
   const [agentWidth, setAgentWidth] = useState(paneWidth.start)
@@ -42,7 +56,8 @@ export function App() {
   const tab = activeTab(tabs)
   const url = tab ? urlOf(tab) : undefined
   const agentTab = tabs.list.find((other) => other.id === tabs.agentId)
-  const viewing = !!tab && tab === agentTab
+  const inAgentTab = !!tab && tab === agentTab
+  const viewing = inAgentTab && !(onePane && agentOpen)
   const paying = site.payments.some((payment) => !payment.settled)
   const wait = delay(agent)
 
@@ -109,15 +124,25 @@ export function App() {
     dispatch({ type: 'retry' })
   }
 
-  const navigate = (action: TabsAction) => {
+  const view = (action: TabsAction) => {
     changeTabs(action)
-    if (viewing) dispatch({ type: 'pageUsed' })
+    if (onePane) setAgentOpen(false)
+  }
+
+  const openSettings = () => {
+    const open = tabs.list.find((other) => urlOf(other) === settingsUrl)
+    view(open ? { type: 'activate', id: open.id } : { type: 'open', url: settingsUrl })
+  }
+
+  const navigate = (action: TabsAction) => {
+    view(action)
+    if (inAgentTab) dispatch({ type: 'pageUsed' })
   }
 
   const reload = () => {
     setSiteDown(false)
     setReloads(reloads + 1)
-    if (viewing) dispatch({ type: 'pageUsed' })
+    if (inAgentTab) dispatch({ type: 'pageUsed' })
   }
 
   const closeTab = (id: string) => {
@@ -132,7 +157,7 @@ export function App() {
   }
 
   const commands: Record<Command, () => void> = {
-    newTab: () => changeTabs({ type: 'open', url: newTabUrl }),
+    newTab: () => view({ type: 'open', url: newTabUrl }),
     closeTab: () => tab && closeTab(tab.id),
     focusAddress: () => address.current?.focus(),
     toggleAgent,
@@ -162,7 +187,7 @@ export function App() {
     },
     {
       label: modelRunning ? 'Stop the model' : 'Start the model',
-      onSelect: () => (modelRunning ? setModelRunning(false) : startModel()),
+      onSelect: () => toggleModel(),
     },
     {
       label: offline ? 'Go online' : 'Go offline',
@@ -175,10 +200,12 @@ export function App() {
     if (problem === 'model') dispatch({ type: 'retry' })
   }
 
-  const seen = [...new Set([...tabs.recent, ...tabs.list.map(urlOf)])].filter((other) => other !== newTabUrl)
+  const toggleModel = () => (modelRunning ? setModelRunning(false) : startModel())
+
+  const seen = [...new Set([...tabs.recent, ...tabs.list.map(urlOf)])].filter((other) => !isInternal(other))
   const sites = seen.map((other) => ({ url: other, title: describe(other).title }))
   const shared = { sites, agentBusy: active, onRun: run }
-  const loads = url === newTabUrl || !cached || (!!url && cached.includes(url))
+  const loads = !cached || (!!url && (isInternal(url) || cached.includes(url)))
   const failed = siteDown && problem === 'site' && viewing
 
   const page = () => {
@@ -188,6 +215,21 @@ export function App() {
     if (url === newTabUrl) {
       const recent = tabs.recent.map((other) => ({ url: other, ...describe(other) }))
       return <NewTab key={tab.id} recent={recent} {...shared} />
+    }
+    if (url === settingsUrl) {
+      return (
+        <Settings
+          modelRunning={modelRunning}
+          agentActive={active}
+          onModel={toggleModel}
+          history={tabs.history}
+          onHistory={(on) => {
+            saveHistory(on)
+            changeTabs({ type: 'keepHistory', on })
+          }}
+          onClear={() => changeTabs({ type: 'clearHistory' })}
+        />
+      )
     }
     return (
       <PageView
@@ -217,15 +259,16 @@ export function App() {
         agentWaiting={status === 'waiting'}
         collapsed={collapsed}
         onToggle={commands.toggleSidebar}
-        onActivate={(id) => changeTabs({ type: 'activate', id })}
+        onActivate={(id) => view({ type: 'activate', id })}
         onClose={closeTab}
         onNewTab={commands.newTab}
+        onSettings={openSettings}
       />
       <div className={styles.column}>
         <TopBar
           onBack={tab && tab.at > 0 ? () => navigate({ type: 'step', by: -1 }) : undefined}
           onForward={tab?.urls[tab.at + 1] ? () => navigate({ type: 'step', by: 1 }) : undefined}
-          onReload={url && url !== newTabUrl && !offline ? reload : undefined}
+          onReload={url && !isInternal(url) && !offline ? reload : undefined}
           address={<AddressField url={url ?? newTabUrl} inputRef={address} {...shared} />}
           menu={<DemoMenu items={demo} />}
           agentOpen={agentOpen}
@@ -251,7 +294,7 @@ export function App() {
                 agentTab && !viewing
                   ? {
                       title: describe(urlOf(agentTab)).title,
-                      onShow: () => changeTabs({ type: 'activate', id: agentTab.id }),
+                      onShow: () => view({ type: 'activate', id: agentTab.id }),
                     }
                   : undefined
               }
@@ -263,7 +306,7 @@ export function App() {
               onRetry={retry}
               onOpenPage={() => {
                 setSiteDown(false)
-                if (tabs.agentId) changeTabs({ type: 'activate', id: tabs.agentId })
+                if (tabs.agentId) view({ type: 'activate', id: tabs.agentId })
               }}
             />
           )}

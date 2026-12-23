@@ -3,16 +3,23 @@ import '@fontsource-variable/jetbrains-mono'
 import '@fontsource/ibm-plex-sans-thai/400.css'
 import '@fontsource/ibm-plex-sans-thai/500.css'
 import './tokens.css'
-import { StrictMode } from 'react'
+import { StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
 import { brand } from './brand.ts'
+import { Landing } from './landing/Landing.tsx'
+import { applyTheme } from './preferences.ts'
 import { States } from './screens/States.tsx'
 
 document.title = brand.fullName
+applyTheme()
+window.addEventListener('storage', () => applyTheme())
+
+const routes: Record<string, () => ReactNode> = { '/app': App, '/states': States }
+const Page = routes[location.pathname] ?? Landing
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {location.pathname === '/states' ? <States /> : <App />}
+    <Page />
   </StrictMode>,
 )

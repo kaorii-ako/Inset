@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "trailingSlash": false,
+  "rewrites": [{ "source": "/(app|states)", "destination": "/index.html" }]
+}

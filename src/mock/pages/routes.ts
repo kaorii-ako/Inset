@@ -1,5 +1,5 @@
-import { AppWindow, Globe, Plane, Search, type LucideIcon } from 'lucide-react'
-import { hostOf, newTabUrl } from '../../shell/url.ts'
+import { AppWindow, Globe, Plane, Search, Settings, type LucideIcon } from 'lucide-react'
+import { hostOf, newTabUrl, settingsUrl } from '../../shell/url.ts'
 import { articles } from './articles.ts'
 
 const fares = 'https://farefinder.example/'
@@ -41,6 +41,7 @@ export const queryOf = (url: string) =>
 
 export function describe(url: string): { title: string; icon: LucideIcon; lang?: string } {
   if (url === newTabUrl) return { title: 'New tab', icon: AppWindow }
+  if (url === settingsUrl) return { title: 'Settings', icon: Settings }
   const article = articles[url]
   if (article) return article
   const view = tripView(url)

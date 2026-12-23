@@ -24,9 +24,10 @@ type Props = {
   onActivate: (id: string) => void
   onClose: (id: string) => void
   onNewTab: () => void
+  onSettings: () => void
 }
 
-export function Sidebar({ tabs, collapsed, onToggle, onNewTab, ...rows }: Props) {
+export function Sidebar({ tabs, collapsed, onToggle, onNewTab, onSettings, ...rows }: Props) {
   const open = tabs.filter((tab) => !tab.pinned)
   const groups = [...new Set(open.flatMap((tab) => tab.group ?? []))]
   const row = (tab: TabView) => <TabRow key={tab.id} tab={tab} collapsed={collapsed} {...rows} />
@@ -86,7 +87,7 @@ export function Sidebar({ tabs, collapsed, onToggle, onNewTab, ...rows }: Props)
           <Plus />
           <span className={styles.label}>New tab</span>
         </button>
-        <button type="button" className={styles.row} disabled>
+        <button type="button" className={styles.row} onClick={onSettings}>
           <Settings />
           <span className={styles.label}>Settings</span>
         </button>

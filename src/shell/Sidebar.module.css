@@ -83,6 +83,24 @@ details[open] > .group svg {
   transform: rotate(90deg);
 }
 
+details:not([open]):has(.dot) > .group::after {
+  width: 6px;
+  height: 6px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--accent);
+  content: '' / 'Agent is using a tab in this group';
+}
+
+details:not([open]):has(.dot[data-waiting]) > .group::after {
+  background: var(--warning);
+  content: '' / 'Agent needs your approval in this group';
+}
+
+.sidebar[data-collapsed] details::details-content {
+  content-visibility: visible;
+}
+
 .sidebar details,
 .loose {
   margin-bottom: var(--s2);
@@ -111,11 +129,6 @@ details[open] > .group svg {
 .row:hover,
 .item:hover .row {
   background: var(--hover);
-}
-
-.row:disabled {
-  background: none;
-  color: var(--muted);
 }
 
 .row[aria-current],

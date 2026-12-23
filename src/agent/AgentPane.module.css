@@ -1,6 +1,7 @@
 .frame {
   position: relative;
   flex: none;
+  width: var(--width);
   animation: enter var(--slow);
 }
 
@@ -166,4 +167,15 @@
 
 .composer textarea:focus-visible {
   outline: none;
+}
+
+@media (max-width: 767px) {
+  .frame {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .resizer {
+    display: none;
+  }
 }

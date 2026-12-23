@@ -1,4 +1,6 @@
 export const newTabUrl = 'inset:new-tab'
+export const settingsUrl = 'inset:settings'
+export const isInternal = (url: string) => url.startsWith('inset:')
 
 const bareHost = /^(localhost|(\d{1,3}\.){3}\d{1,3}|([^\s/:.@?#]+\.)+[\p{L}][^\s/:.@?#]*)(:\d+)?([/?#]\S*)?$/iu
 
@@ -14,7 +16,7 @@ export function toUrl(text: string): string | undefined {
 }
 
 export function hostOf(url: string): string {
-  return url === newTabUrl ? '' : new URL(url).hostname
+  return isInternal(url) ? '' : new URL(url).hostname
 }
 
 export function shortUrl(url: string): string {

@@ -46,3 +46,9 @@
 .item:hover {
   background: var(--hover);
 }
+
+@media (max-width: 767px) {
+  .button {
+    display: none;
+  }
+}

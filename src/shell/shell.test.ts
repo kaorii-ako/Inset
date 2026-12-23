@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { activeTab, ordered, tabsReduce, urlOf, type Tabs, type TabsAction } from './tabs.ts'
-import { newTabUrl, shortUrl, toUrl } from './url.ts'
+import { newTabUrl, settingsUrl, shortUrl, toUrl } from './url.ts'
 
 assert.equal(toUrl('rail.example'), 'https://rail.example/')
 assert.equal(toUrl('localhost:5173/app'), 'https://localhost:5173/app')
@@ -19,6 +19,7 @@ const start: Tabs = {
   ],
   activeId: 'loose',
   recent: [],
+  history: true,
   nextId: 1,
 }
 const run = (tabs: Tabs, ...actions: TabsAction[]) => actions.reduce(tabsReduce, tabs)
@@ -60,5 +61,14 @@ const reopened = run(
 )
 assert.equal(reopened.activeId, 'loose')
 assert.equal(agentTab(reopened)?.group, 'Trip')
+
+const visited = run(start, { type: 'go', url: 'https://b.example/' })
+assert.deepEqual(visited.recent, ['https://b.example/'])
+const cleared = run(visited, { type: 'clearHistory' }, { type: 'step', by: -1 })
+assert.deepEqual(cleared.recent, [])
+assert.equal(at(cleared), 'https://b.example/')
+const off = run(start, { type: 'keepHistory', on: false }, { type: 'go', url: 'https://b.example/' })
+assert.deepEqual(off.recent, [])
+assert.deepEqual(run(start, { type: 'open', url: settingsUrl }).recent, [])
 
 console.log('shell ok')
