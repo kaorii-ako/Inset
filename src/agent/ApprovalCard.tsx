@@ -52,6 +52,13 @@ export function ApprovalCard({ card, otherTab, locked, takeFocus, onApprove, onD
       <dl className={styles.facts}>
         <dt>Site</dt>
         <dd className={styles.site}>{card.site}</dd>
+        {card.amount && (
+          <div>
+            <dt>Amount</dt>
+            <dd>{card.amount}</dd>
+            {card.changedFrom && <dd>Changed from {card.changedFrom}</dd>}
+          </div>
+        )}
         {card.rows.map(([label, ...values]) => (
           <div key={label}>
             <dt>{label}</dt>

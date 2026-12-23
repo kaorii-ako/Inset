@@ -25,6 +25,13 @@ assert.deepEqual(share.agent.card?.rows, [
   ['Details', 'Niran Suksai', 'niran@mail.example', 'Passport ending 482'],
 ])
 assert.equal(run(share, 'edit', 'advance').agent.card?.rows[0]?.[1], 'A')
+assert.equal(pay.agent.card?.changedFrom, undefined)
+const dearer = run(pay, 'toggleBag', 'advance')
+assert.equal(dearer.agent.card?.amount, '฿11,840')
+assert.equal(dearer.agent.card?.changedFrom, '฿11,240')
+assert.equal(run(dearer, 'approve').site.payments[0]?.amount, '฿11,840')
+assert.equal(run(dearer, 'toggleBag', 'advance').agent.card?.changedFrom, '฿11,840')
+assert.equal(run(pay, 'toggleBag', 'toggleBag', 'advance').agent.card?.changedFrom, undefined)
 assert.equal(pay.agent.card?.approve, 'Pay ฿11,240')
 assert.equal(says(run(pay, 'approve', 'settled', 'advance')), 'Booked. Confirmation NL4821')
 

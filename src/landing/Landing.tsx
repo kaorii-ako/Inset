@@ -5,7 +5,7 @@ import styles from './Landing.module.css'
 const sections = [
   {
     title: 'What it does',
-    text: `You describe a task in your own words, like finding a flight or filling in a form. ${brand.name} opens the sites it needs in a tab you can see, lists each step as it goes, and does only what you asked for. You can stop it at any step.`,
+    text: `You will describe a task in your own words, like finding a flight or filling in a form. ${brand.name} will open the sites it needs in a tab you can see, list each step as it goes, and do only what you asked for. You will be able to stop it at any step.`,
   },
   {
     title: 'What stays on your computer',
@@ -13,7 +13,7 @@ const sections = [
   },
   {
     title: 'How approval works',
-    text: `Before it pays, sends, posts, deletes or shares your details, ${brand.name} stops and asks. The card names the site, the amount and the exact details. You have to look at the page before you can approve it, and if you change the page, it asks again. No setting turns this off.`,
+    text: `Before it pays, sends, posts, deletes or shares your details, ${brand.name} will stop and ask. The card will name the site, the amount and the exact details. You will have to look at the page before you can approve it, and if you change the page, it will ask again. No setting will turn this off. The demo above shows how.`,
   },
 ]
 
@@ -28,7 +28,7 @@ export function Landing() {
           <h1>A browser that asks before it acts.</h1>
           <p className={styles.lead}>
             {brand.fullName} is being built to do web tasks for you using a model on your own computer. You
-            approve every payment, message and deletion.
+            will approve every payment, message and deletion.
           </p>
           <a href="/app" className={`${button.button} ${button.primary} ${styles.cta}`}>
             Try the demo

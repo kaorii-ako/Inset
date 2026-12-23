@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <style>
+    .frame { fill: #1A1B1E }
+    .pane { fill: #FCFCFB }
+    @media (prefers-color-scheme: dark) {
+      .frame { fill: #ECEDEE }
+      .pane { fill: #141517 }
+    }
+  </style>
+  <rect class="frame" x="1" y="3" width="30" height="26" rx="7" />
+  <rect class="pane" x="5" y="7" width="12" height="18" rx="3" />
+  <rect class="pane" x="20" y="7" width="7" height="18" rx="3" />
+</svg>

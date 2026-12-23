@@ -2,5 +2,6 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
   "trailingSlash": false,
-  "rewrites": [{ "source": "/(app|states)", "destination": "/index.html" }]
+  "rewrites": [{ "source": "/(app|states)", "destination": "/index.html" }],
+  "headers": [{ "source": "/states", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] }]
 }

@@ -16,6 +16,8 @@ export type Card = {
   approve: string
   decline: string
   site: string
+  amount?: string
+  changedFrom?: string
   rows: [label: string, ...values: string[]][]
 }
 
@@ -39,6 +41,7 @@ export type State = {
   byUser: number[]
   rereads: number
   card?: Card
+  lastCard?: Card
   decision?: 'approved' | 'declined'
   problem?: Problem
   found?: string
@@ -112,7 +115,13 @@ export function reduce(state: State, event: Event): State {
         : state
     case 'pageUsed':
       return status === 'waiting' || state.rereads
-        ? { ...state, status: isActive(status) ? 'working' : status, card: undefined, rereads: state.rereads + 1 }
+        ? {
+            ...state,
+            status: isActive(status) ? 'working' : status,
+            card: undefined,
+            lastCard: state.card ?? state.lastCard,
+            rereads: state.rereads + 1,
+          }
         : state
     case 'observe':
       return { ...state, facts: event.facts }
@@ -142,7 +151,12 @@ function enter(state: State, index: number): State {
     const byUser = state.facts.payment?.by === 'agent' ? state.byUser : [...state.byUser, index]
     return enter({ ...next, byUser }, index + 1)
   }
-  return { ...next, status: 'waiting', card: step.approval.card(state.facts) }
+  return { ...next, status: 'waiting', card: compare(step.approval.card(state.facts), state.lastCard) }
+}
+
+function compare(card: Card, last?: Card): Card {
+  const changed = card.amount && last?.amount && card.amount !== last.amount
+  return changed ? { ...card, changedFrom: last.amount } : card
 }
 
 const planningMs = 1000
@@ -213,6 +227,7 @@ export function problemText({ problem, steps, current }: State): string | undefi
 }
 
 export function announce(state: State): string {
-  const detail = [state.card?.question ?? problemText(state), outcome(state)]
+  const changed = state.card?.changedFrom && `Changed from ${state.card.changedFrom}.`
+  const detail = [state.card?.question ?? problemText(state), changed, outcome(state)]
   return [`${statusText[state.status]}.`, ...detail].filter(Boolean).join(' ')
 }

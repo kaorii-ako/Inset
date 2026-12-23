@@ -36,16 +36,16 @@ export function Settings({ modelRunning, agentActive, onModel, history, onHistor
       <h1>Settings</h1>
 
       <Section title="Model">
+        <p className={styles.line}>Sample data. No model is running.</p>
         <dl>
           <Fact name="Name" value={model.name} />
           <Fact name="File size" value={model.size} />
           <Fact name="Memory used" value={modelRunning ? model.memory : '0 GB'} />
-          <Fact name="Status" value={modelRunning ? 'Running' : 'Stopped'} />
         </dl>
         <div className={styles.row}>
           <p className={styles.hint}>
             {!modelRunning && 'The agent needs the model to work.'}
-            {modelRunning && (agentActive ? 'Stopping it interrupts the current task.' : 'It runs on this computer.')}
+            {modelRunning && agentActive && 'Stopping it interrupts the current task.'}
           </p>
           <Button onClick={onModel}>{modelRunning ? 'Stop model' : 'Start model'}</Button>
         </div>

@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { brand } from '../brand.ts'
 import { activeTab, ordered, tabsReduce, urlOf, type Tabs, type TabsAction } from './tabs.ts'
 import { newTabUrl, settingsUrl, shortUrl, toUrl } from './url.ts'
 
@@ -70,5 +72,8 @@ assert.equal(at(cleared), 'https://b.example/')
 const off = run(start, { type: 'keepHistory', on: false }, { type: 'go', url: 'https://b.example/' })
 assert.deepEqual(off.recent, [])
 assert.deepEqual(run(start, { type: 'open', url: settingsUrl }).recent, [])
+
+const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8')
+assert.ok(html.includes(`<title>${brand.fullName}</title>`))
 
 console.log('shell ok')

@@ -109,7 +109,7 @@ function approve(agent: State, site: Site): World {
   const facts = read(site)
   const approval = agent.steps[agent.current]?.approval
   const current = approval?.needed(facts) ? approval.card(facts) : undefined
-  if (JSON.stringify(current) !== JSON.stringify(agent.card)) {
+  if (JSON.stringify(current) !== JSON.stringify({ ...agent.card, changedFrom: undefined })) {
     return { agent: reduce(agent, { type: 'pageUsed' }), site }
   }
   const approved = reduce(agent, { type: 'approve' })

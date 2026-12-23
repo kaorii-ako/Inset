@@ -64,8 +64,8 @@ export const steps: Step[] = [
         approve: `Pay ${total}`,
         decline: "Don't pay",
         site: northline.domain,
+        amount: total,
         rows: [
-          ['Amount', total],
           ['Pay with', 'Card ending 4417'],
           ['Already shared', 'Name, email, passport number'],
         ],

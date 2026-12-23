@@ -87,6 +87,7 @@ const samples: [string, string, boolean, number][] = [
 export function States() {
   return (
     <main className={styles.page}>
+      <meta name="robots" content="noindex" />
       <h1>States</h1>
 
       <Section title="Controls">
