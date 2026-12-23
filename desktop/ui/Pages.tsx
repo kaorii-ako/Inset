@@ -135,7 +135,7 @@ export function Welcome({ model }: { model: ModelInfo }) {
         a normal browser.
       </p>
       <p>The agent is an experiment and doesn't finish every task. It stays off until you turn it on in Settings.</p>
-      <p>Inset was tested with Qwen3.5 9B (Q4_K_M, 5.7 GB) on a graphics card with 8 GB of memory.</p>
+      <p>Inset was tested with Qwen3.5 9B (Q4_K_M, 5.7 GB) on graphics cards with 8 GB and 16 GB of memory.</p>
       {model.problem && (
         <p role="alert" className={styles.problem}>
           {model.problem}

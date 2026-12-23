@@ -8,11 +8,11 @@
 
 ## Model
 
-- Qwen3.5-9B, Q4_K_M, 5.7 GB, Apache 2.0. It was already on this computer and its checksum matches the published file, so nothing was downloaded. It fits in 8 GB of GPU memory with room for page text and runs on the standard llama.cpp Vulkan build.
+- Qwen3.5-9B, Q4_K_M, 5.7 GB, Apache 2.0. The first computer already had it. On the second it was downloaded with permission from `unsloth/Qwen3.5-9B-GGUF`. Both match the published checksum. It fits in 8 GB of GPU memory with room for page text and runs on the standard llama.cpp Vulkan build.
 - Stronger 27B models squeezed to about 6 GB were ruled out: they need patched llama.cpp builds without Vulkan support. MiniCPM5-15B was ruled out because it covers only English and Chinese.
 - llama.cpp is pinned to build b13648 and its checksum is verified by `scripts/fetch-llama.sh`.
 
-- The computer used for stages 3 to 6 does not have that file, and downloading it is over the 1 GB limit. The real-app runs use Qwen3 4B Instruct 2507 (Q4_K_M, 2.5 GB), which was already there. The graphics card was nearly full with another model server that was left alone, so the 4B model runs on the processor.
+- Before that download, the real-app runs used Qwen3 4B Instruct 2507 (Q4_K_M, 2.5 GB) on the processor, because the graphics card was nearly full with another model server. That was too slow for the 5 minute limit. For the Qwen3.5 9B runs the other server was paused with permission and started again afterwards.
 
 ## Agent
 
@@ -29,7 +29,7 @@
 - Inset refuses to ask you a question from the model that mentions passwords, codes or card numbers.
 - Known limit: once you approve sharing a detail with a site, that site has it, and pages can still load images and frames from other sites. Blocking those would break most pages.
 - Known limit: opening an address on an allowed site needs no approval. A site that changes something on a plain link or address, without a pay, send or delete word on it, is not caught.
-- The agent is off by default and labelled Experimental. The results that met the bar came from Qwen3.5 9B on another computer and an older version of the engine, so they do not cover what ships.
+- The agent met its bar through the real app with Qwen3.5 9B. It still ships off by default and labelled Experimental, because it missed 8 of 45 runs, a page can still mislead the model, and the two gaps listed here are open.
 
 ## Browser
 

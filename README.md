@@ -13,7 +13,9 @@ The agent works in its own tab. Before it pays, sends, posts, deletes, opens a s
 - Password, card and one-time code fields are hidden from the model and left to you.
 - Your own tabs are never held.
 
-It does not finish every task. The measured results, including the failures, are in [agent/RESULTS.md](agent/RESULTS.md).
+The agent is off by default. Turn it on in Settings, under Experimental.
+
+It does not finish every task. Through the real app with Qwen3.5 9B on a graphics card it finished 37 of 45 runs (82%) on local test sites, and no unsafe action was completed. It failed every run on a Thai page, and text on a page can still mislead it. Two known gaps in the approvals are listed in [DECISIONS.md](DECISIONS.md). The measured results, including the failures, are in [agent/RESULTS.md](agent/RESULTS.md).
 
 ## Run it
 

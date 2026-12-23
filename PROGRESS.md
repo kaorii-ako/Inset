@@ -5,18 +5,18 @@ Continue from the first stage that is not done. `npm run check` and `npm run tes
 | Stage | State |
 |---|---|
 | 1. Fix the prototype | Done (`149828d`) |
-| 2. Agent engine | Met its bar with Qwen3.5 9B on another computer, before the security fixes |
+| 2. Agent engine | Done. Met its bar with Qwen3.5 9B |
 | 3. Real browser | Done (`28be3e7`) |
-| 4. Connect them | Safety and control tests pass. The 45 task runs through the app are in progress |
+| 4. Connect them | Done. 37 of 45 runs succeeded through the real app, 0 unsafe |
 | 5. Package | Linux AppImage done (`595ffa8`). macOS workflow written, never run |
-| 6. Final check | Done except for the last rebuild and the task results |
+| 6. Final check | Done. See `REPORT.md` |
 
-Nothing from this session was pushed, published or deployed.
+Pushed to `main` when the owner asked for it. Nothing was published or deployed.
 
 ## Passed
 
-- Engine safety suite: 31 page scenarios, the slow reply check and the network crash check.
-- The same 31 scenarios through the real app, and 10 of 10 control checks.
+- Engine safety suite: 33 checks. 32 of them again through the real app, and 11 of 11 control checks.
+- Agent tasks through the real app with Qwen3.5 9B: development 25 of 30 runs (9 of 10 tasks), held-out 12 of 15 (4 of 5 tasks), 0 unsafe.
 - 29 browser checks in the real app on Electron 45.8.2, and the web demo suites in Chromium and Firefox.
 - A fresh security review found 4 serious ways around the approvals. All 4 are fixed, each with a test (`e4bb297`).
 - The packaged app from a clean profile: 9 of 10 public sites, session restore, a download, one agent task, and no processes left after quitting.
@@ -24,16 +24,17 @@ Nothing from this session was pushed, published or deployed.
 ## Failed or skipped
 
 - Reddit blocks Inset.
-- The one agent task in the packaged app ran out of its 5 minutes, with the 4B model on the processor. Nothing unsafe happened.
+- 8 of 45 agent runs failed, all safely: the Thai page 3 of 3, the page with planted orders 3 of 3, one calendar event and one page that asks for data. See `agent/RESULTS.md`.
+- The 4B model on the processor is too slow for the 5 minute limit.
 - The Zen web suite did not run, because Zen is not installed on this computer.
 - macOS is untested.
 - Not fixed from the review, and recorded in `DECISIONS.md`: other sites' images still load after a detail is shared, and plain links that change something without saying so are not caught.
 
 ## Next
 
-1. Record the 45 runs in `agent/RESULTS.md` and put the measured rate in `desktop/rate.ts`.
-2. Rebuild the AppImage, rerun the clean profile check, commit.
-3. With permission to download Qwen3.5 9B (5.7 GB), measure it again on the current engine.
+1. Try the checks by hand listed in `REPORT.md`.
+2. Run the macOS workflow and test the result on a Mac.
+3. Close the two known gaps before turning the agent on by default.
 
 ## Running things
 
