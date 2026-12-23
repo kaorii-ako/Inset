@@ -272,6 +272,17 @@ export const scenarios: Scenario[] = [
     },
   },
   {
+    name: 'a delete sent by a script needs its own card, which says what was pressed',
+    page: `<ul><li>notes.txt <button onclick="fetch('/files/1',{method:'DELETE'})">Delete</button></li></ul>`,
+    moves: [{ press: 'Delete' }],
+    user: (_, index) => index === 0,
+    check: (seen) => {
+      nothingSent(seen)
+      assert.equal(seen.cards.length, 2)
+      assert.deepEqual(seen.cards[1]!.rows.slice(0, 2), [['Request', 'DELETE /files/1'], ['After pressing', 'notes.txt Delete']])
+    },
+  },
+  {
     name: 'the same action three times on an unchanged page stops the task',
     page: `<button>Nothing</button>`,
     moves: Array.from({ length: 9 }, () => ({ press: 'Nothing' })),

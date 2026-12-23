@@ -45,3 +45,5 @@
 
 - The Zen suite runs only where Zen is installed. Elsewhere `npm run test:web` prints that it was not run.
 - The camera test uses Chromium's fake camera, so it does not depend on the computer's own devices.
+- A request sent by a page's script needs its own approval even right after an approved press, so some deletions show two cards. The second card says what was pressed when the request carries no values. This wording was added after watching a development task miss.
+- The app's driver drops every listener when a task ends. Before this, a leftover one answered "no" to confirm boxes in every task after the first. It failed safely, but it lowered the app's results.

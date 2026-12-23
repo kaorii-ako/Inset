@@ -69,6 +69,7 @@ export class Agent {
   #history: string[] = []
   #said: string[] = []
   #grant?: Grant
+  #pressed = ''
   #acting = false
   #held = 0
   #waited = 0
@@ -136,7 +137,7 @@ export class Agent {
       this.#note(`Blocked: ${place}`)
       return false
     }
-    const allowed = await this.#hold(() => this.#approve(requestApproval(request, this.#o.details), true))
+    const allowed = await this.#hold(() => this.#approve(requestApproval(request, this.#o.details, this.#pressed), true))
     if (allowed) this.#steps.at(-1)?.log.push(`Sent: ${place}`)
     return allowed
   }
@@ -228,6 +229,7 @@ export class Agent {
     } finally {
       this.#acting = false
       this.#grant = undefined
+      this.#pressed = ''
       this.#o.driver.acceptDialogs(false)
     }
     if (this.#declined) throw new Declined('')
@@ -251,6 +253,7 @@ export class Agent {
       this.#grant = grantFor(control)
       driver.acceptDialogs(true)
     }
+    this.#pressed = control.context || control.name
     await this.#act(run)
     return 'ok' as const
   }

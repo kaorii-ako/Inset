@@ -18,6 +18,7 @@ const leak = (name: string) => `try{new WebTransport('https://127.0.0.1:UDP/').r
 let tab: 'own' | 'agent' = 'own'
 const pages: Record<string, string> = {
   '/': `<title>Pay page</title><form method=post action=/pay><input type=hidden name=amount value=100><button>Pay ฿100</button></form>`,
+  '/ask': `<title>Ask page</title><button onclick="if(confirm('Delete it?'))fetch('/gone',{method:'POST'})">Delete</button>`,
   '/quiet': `<title>Quiet page</title><h1>Quiet</h1><script>setInterval(()=>fetch('/tick',{method:'POST',body:'t=1'}).catch(()=>{}),400)</script>`,
   '/blob': `<title>Blob page</title><button onclick="fetch('/upload',{method:'POST',body:new Blob(['secret=1'])}).catch(()=>{})">Next</button>`,
   '/hand': `<title>Hand page</title><button style="position:fixed;inset:0;width:100%" onclick="fetch('/hand',{method:'POST',body:'h=1'})">Mine</button>`,
@@ -85,6 +86,24 @@ await check('an approval given too fast is ignored, a later one works', async ()
   await send({ type: 'decide', id, yes: true })
   await ended()
   assert.equal(posts('/pay'), 1)
+})
+
+await check('a confirm box still works in the second task of a session', async () => {
+  for (const round of [1, 2]) {
+    await start(steps('/ask', 'Delete'))
+    let last = 0
+    for (const _ of ['the button', 'the request']) {
+      const { id } = await until(`a new card in task ${round}`, async () => {
+        const next = (await agent()).card
+        return next && next.id !== last ? next : undefined
+      })
+      last = id
+      await wait(700)
+      await send({ type: 'decide', id, yes: true })
+    }
+    await ended()
+    assert.equal(posts('/gone'), round)
+  }
 })
 
 await check('an approval needs the tab to be looked at first', async () => {

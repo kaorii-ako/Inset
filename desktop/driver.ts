@@ -133,7 +133,7 @@ export class ElectronDriver extends CdpPage implements Driver {
   close() {
     this.#gate.set()
     if (this.#contents.isDestroyed()) return
-    this.#contents.debugger.off('message', this.#attached)
+    this.#contents.debugger.removeAllListeners('message')
     if (this.#contents.debugger.isAttached()) this.#contents.debugger.detach()
   }
 }

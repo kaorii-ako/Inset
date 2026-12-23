@@ -201,10 +201,11 @@ export function controlApproval(kind: Kind, control: Control, page: string, deta
   }
 }
 
-export function requestApproval(request: Request, details: Detail[]): Approval {
+export function requestApproval(request: Request, details: Detail[], pressed = ''): Approval {
   const { pathname } = new URL(request.url)
   const site = siteOf(request.url)
   const kind: Kind = request.method === 'DELETE' ? 'delete' : 'send'
+  const values = leaves(request).map(([name, value]): [string, string] => [name || 'Data', shown(value, details)])
   return {
     kind,
     site,
@@ -213,7 +214,7 @@ export function requestApproval(request: Request, details: Detail[]): Approval {
     decline: refuse[kind],
     rows: [
       ['Request', `${request.method} ${pathname}`],
-      ...leaves(request).map(([name, value]): [string, string] => [name || 'Data', shown(value, details)]),
+      ...(values.length || !pressed ? values : [['After pressing', pressed] as [string, string]]),
     ],
   }
 }
