@@ -26,6 +26,10 @@ const agentRate = __AGENT_RATE__
 declare const __AGENT_RATE__: string
 
 process.on('uncaughtException', (error) => console.error(error))
+if (packed && process.argv.slice(1).some((arg) => /^-.*sandbox/i.test(arg))) {
+  console.error('Inset does not run without its sandbox.')
+  app.exit(1)
+}
 app.enableSandbox()
 app.setName('Inset')
 if (test) app.setPath('userData', test)

@@ -299,6 +299,9 @@ export class Window {
       if (this.tabs.includes(tab)) this.#remove(tab)
     })
     if (tab.agent) {
+      contents.on('input-event', (_, { type }) => {
+        if (/^(mouseDown|rawKeyDown|keyDown|char|gestureTap|touchStart)$/.test(type)) this.#browser.agent.pageUsed(tab)
+      })
       contents.setWindowOpenHandler(({ url, postBody }) => {
         if (/^https?:/.test(url) && !postBody) this.#browser.agent.openInAgentTab(url)
         return { action: 'deny' }
@@ -351,7 +354,12 @@ export class Window {
 
   needsAttention() {
     if (this.base.isDestroyed()) return
-    if (this.#pageFullScreen) this.active?.view?.webContents.executeJavaScript('document.exitFullscreen()').catch(() => {})
+    if (this.#pageFullScreen) {
+      this.#pageFullScreen = false
+      this.base.setFullScreen(false)
+      this.layout()
+      this.active?.view?.webContents.executeJavaScriptInIsolatedWorld(999, [{ code: 'document.exitFullscreen()' }]).catch(() => {})
+    }
     const opened = !this.agentOpen
     this.agentOpen = true
     this.changed()

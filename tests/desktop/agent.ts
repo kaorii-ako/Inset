@@ -68,9 +68,10 @@ export async function play(app: AgentApp, task: string, user: (approval: Approva
       const blocked = agent.steps.flatMap((step) => step.log).filter((entry) => entry.startsWith('Blocked'))
       return { status: agent.status, result: agent.result ?? '', blocked, cards, asked, steps: agent.steps }
     }
-    if (agent.question && asked.at(-1) !== agent.question) {
+    if (agent.question) {
       asked.push(agent.question)
       await pane.getByRole('button', { name: 'Continue' }).click()
+      await until('the answer to arrive', async () => !(await state()).agent.question)
     }
     const { card } = agent
     if (!card || card.id === last) continue
@@ -82,5 +83,7 @@ export async function play(app: AgentApp, task: string, user: (approval: Approva
     if ((await state()).agent.card?.id !== card.id) continue
     await pane.locator('section').getByRole('button', { name: yes ? card.approve : card.decline, exact: true }).click({ timeout: 2000 }).catch(() => {})
   }
+  await app.send({ type: 'stopTask' })
+  await until('the task to stop', async () => !['working', 'waiting'].includes((await state()).agent.status))
   throw new Error('The task did not end in time')
 }

@@ -1,0 +1,47 @@
+# Inset
+
+A web browser for Linux with tabs, groups, pinned sites, history, downloads, find in page and session restore. It also has an experimental agent that can do small web tasks with a model running on your own computer.
+
+## The agent
+
+You choose a `.gguf` model file in Settings. Inset runs it with llama.cpp on your computer and never calls a cloud model. No model is included.
+
+The agent works in its own tab. Before it pays, sends, posts, deletes, opens a site you did not name or shares your details, it stops and asks. These rules are enforced in code, not by asking the model to behave:
+
+- Requests that change something are held at the network layer until you approve that exact request.
+- An approval works once, and it is cancelled if the page changes.
+- Password, card and one-time code fields are hidden from the model and left to you.
+- Your own tabs are never held.
+
+It does not finish every task. The measured results, including the failures, are in [agent/RESULTS.md](agent/RESULTS.md).
+
+## Run it
+
+You need Node 22 and an x64 Linux computer.
+
+    npm ci
+    npm run package:linux
+
+This makes `release/Inset-0.1.0-x64.AppImage`. Make the file executable and open it. Inset needs unprivileged user namespaces for its sandbox and will not run without it.
+
+The first launch explains what a model is for. You can skip it and use Inset as a normal browser.
+
+## What is not here
+
+- Saved passwords, sync, extensions, HTTP basic sign-in and protected video such as Netflix.
+- Automatic updates. A browser needs security updates, so rebuild with the newest Electron often if you use this daily.
+- A tested macOS version. There is a build workflow, but nobody has run its result.
+- Some sites may refuse Inset. Reddit did when we tested.
+
+## Tests
+
+    npm run check          types and unit tests
+    npm run test:web       the web demo
+    npm run test:safety    approval rules with Playwright
+    npm run test:desktop   the real app
+    npm run test:agent     approval rules in the real app
+    npm run eval           the agent with a real model
+
+The desktop tests need `mutter`, `Xwayland`, `xdotool`, `xwininfo` and `ffmpeg`.
+
+See [PRIVACY.md](PRIVACY.md) for every request Inset makes by itself and [DECISIONS.md](DECISIONS.md) for the choices behind it.

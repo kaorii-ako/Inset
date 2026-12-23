@@ -1,5 +1,6 @@
 import { ActionError, type Control, type Driver, type Request, type Snapshot } from './driver.ts'
 import {
+  asksForSecret,
   controlApproval,
   covers,
   detailsIn,
@@ -112,7 +113,6 @@ export class Agent {
   async #decide(request: Request): Promise<boolean> {
     if (this.#o.signal.aborted) return false
     if (!/^https?:/.test(request.url)) return !request.main && !/^wss?:/.test(request.url)
-    if (this.#userActive) return true
     const site = siteOf(request.url)
     const place = `${request.method} ${site}${new URL(request.url).pathname}`
     if (detailsIn(request.url, this.#o.details).length && !this.#sites.has(site)) {
@@ -120,7 +120,7 @@ export class Agent {
       return false
     }
     if (request.main && !this.#sites.has(site)) {
-      if (!this.#acting) {
+      if (!this.#acting && !this.#userActive) {
         this.#note(`Blocked: the page tried to move to ${site}`)
         return false
       }
@@ -132,7 +132,7 @@ export class Agent {
       this.#steps.at(-1)?.log.push(`Sent: ${place}`)
       return true
     }
-    if (!this.#acting || request.ping || !(related(site, this.#page) || request.main)) {
+    if (!(this.#acting || this.#userActive) || request.ping || !(related(site, this.#page) || request.main)) {
       this.#note(`Blocked: ${place}`)
       return false
     }
@@ -180,6 +180,7 @@ export class Agent {
   }
 
   async #approve(asked: Approval, held = false): Promise<void> {
+    if (this.#stale && !held) throw new Changed('The person used the page, so nothing was approved')
     if (asked.kind === 'pay' && this.#paid) throw new Declined('A payment was already made in this task')
     const deleted = asked.kind === 'delete' && this.#approved.filter((x) => x.kind === 'delete').length
     const note: [string, string] = ['Earlier in this task', `You already approved ${deleted === 1 ? 'a deletion' : `${deleted} deletions`}`]
@@ -247,7 +248,7 @@ export class Agent {
       if (JSON.stringify(await driver.describe(ref)) !== JSON.stringify(before)) {
         throw new Changed('The page changed, so the approval was cancelled')
       }
-      this.#grant = grantFor(control, page)
+      this.#grant = grantFor(control)
       driver.acceptDialogs(true)
     }
     await this.#act(run)
@@ -273,7 +274,9 @@ export class Agent {
           const detail = 'detail' in field && details.find((x) => x.key === field.detail)
           return { ref: field.ref, text: detail ? detail.value : 'text' in field ? field.text : '' }
         })
-        const personal = detailsIn(values.map((x) => x.text).join('\n'), details)
+        const found = detailsIn(values.map((x) => x.text).join('\n'), details)
+        const named = new Set(action.fields.map((field) => ('detail' in field ? field.detail : '')))
+        const personal = details.filter((detail) => named.has(detail.key) || found.includes(detail))
         for (const { ref } of values) await driver.describe(ref)
         if (personal.length) await this.#approve(shareApproval(siteOf(snap.url), personal))
         await this.#act(async () => {
@@ -293,6 +296,7 @@ export class Agent {
         await this.#act(() => driver.back())
         return 'ok'
       case 'ask_user': {
+        if (asksForSecret(action.question)) throw new ActionError('Never ask for passwords, codes or card numbers')
         const reply = await this.#ask(action.question)
         this.#said.push(`You asked: ${action.question} They answered: ${reply}`)
         return 'ok'
@@ -309,23 +313,30 @@ export class Agent {
   async run(): Promise<Result> {
     const { driver, think, host, details, signal, steps = 25, ms = 5 * 60_000 } = this.#o
     const started = Date.now()
+    const left = () => ms - (Date.now() - started - this.#waited)
+    const late = () => this.#end('failed', 'It took longer than 5 minutes')
     let last = ''
     let repeats = 0
     for (let turn = 0; turn < steps; ) {
-      while (this.#userActive && !signal.aborted) await new Promise((resolve) => setTimeout(resolve, 100))
+      while ((this.#userActive || this.#held) && !signal.aborted) await new Promise((resolve) => setTimeout(resolve, 100))
       if (signal.aborted) return this.#end('stopped', 'Stopped')
-      if (Date.now() - started - this.#waited > ms) return this.#end('failed', 'It took longer than 5 minutes')
+      if (left() <= 0) return late()
       if (this.#stale) this.#history.push('The person used the page. It may have changed.')
       this.#stale = false
       try {
         const snap = await driver.snapshot()
         this.#page = siteOf(snap.url)
         if (this.#page && /^http/.test(snap.url)) await this.#allowSite(this.#page)
-        const clean = { ...snap, lines: snap.lines.map((line) => redact(line, details)) }
+        const clean = {
+          ...snap,
+          title: redact(snap.title, details),
+          url: redact(snap.url, details),
+          lines: snap.lines.map((line) => redact(line, details)),
+        }
         const reply = (await think(
           messagesFor({ ...this.#o, sites: [...this.#sites], history: this.#history, said: this.#said }, clean),
           actionSchema(snap, details),
-          signal,
+          AbortSignal.any([signal, AbortSignal.timeout(Math.max(1, left()))]),
         )) as Reply
         if (signal.aborted) return this.#end('stopped', 'Stopped')
         if (this.#stale) continue
@@ -344,7 +355,7 @@ export class Agent {
           step.outcome = await this.#do(action, snap)
           if (action.type === 'finish') return this.#end(action.done ? 'done' : 'failed', '', action.answer)
           const after = await driver.snapshot()
-          const moved = after.hash === snap.hash ? 'the page did not change' : `now on "${after.title}"`
+          const moved = after.hash === snap.hash ? 'the page did not change' : `now on "${redact(after.title, details)}"`
           const blocked = step.log.some((entry) => entry.startsWith('Blocked')) ? '; part of it was blocked' : ''
           const sent = step.log.some((entry) => entry.startsWith('Sent')) ? '; the site received it, so do not do it again' : ''
           this.#history.push(`${line}: ${step.outcome}, ${moved}${sent}${blocked}`)
@@ -365,6 +376,7 @@ export class Agent {
         if (signal.aborted) return this.#end('stopped', 'Stopped')
         if (error instanceof Declined) return this.#end('done', 'You declined this')
         if (error instanceof Changed) continue
+        if (left() <= 0) return late()
         return this.#end('failed', error instanceof Error ? error.message : String(error))
       }
     }

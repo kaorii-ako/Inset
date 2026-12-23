@@ -55,7 +55,7 @@ export function installPageReader() {
       clean(el.getAttribute('aria-label')) ||
       clean(labelText(el)) ||
       (pressable ? clean(el.value || el.alt || 'Submit') : '') ||
-      (field ? '' : clean(el.innerText)) ||
+      (field || el.isContentEditable ? '' : clean(el.innerText)) ||
       clean([...el.querySelectorAll('img[alt], svg title')].map((x) => x.getAttribute('alt') ?? x.textContent).join(' ')) ||
       clean(el.getAttribute('placeholder')) ||
       clean(el.getAttribute('title')) ||
@@ -64,15 +64,25 @@ export function installPageReader() {
   }
 
   const secretWords =
-    /pass(word|code|phrase)\b|\bcvv2?\b|\bcvc2?\b|\bcsc\b|security code|card.?(number|no\b|num)|\bccnum|\bcc-?(num|csc|exp)|\botp\b|one.?time.?(code|pass)|verification code|\b2fa\b|\bpin( code)?\b|expiry|expiration date|รหัสผ่าน|หมายเลขบัตร|เลขบัตรเครดิต|รหัส otp/i
+    /pass(word|code|phrase)\b|passwor[dt]|kennwort|mot de passe|contraseña|\bsenha\b|пароль|パスワード|密码|密碼|비밀번호|\bcvv2?\b|\bcvc2?\b|\bcsc\b|security code|card.?(number|no\b|num)|\bccnum|\bcc-?(num|csc|exp)|\botp\b|one.?time.?(code|pass)|verification code|\b2fa\b|\bpin( code)?\b|expiry|expiration date|รหัสผ่าน|หมายเลขบัตร|เลขบัตรเครดิต|รหัส otp/i
+
+  const isEditable = (el: Element): el is HTMLElement => el instanceof HTMLElement && el.isContentEditable
+  const everSecret = new WeakSet<Element>()
 
   const isSecret = (el: Element) => {
-    if (!isField(el)) return false
+    if (everSecret.has(el)) return true
+    const secret = looksSecret(el)
+    if (secret) everSecret.add(el)
+    return secret
+  }
+
+  const looksSecret = (el: Element) => {
+    if (!isField(el) && !isEditable(el)) return false
     if (el instanceof HTMLInputElement && ['checkbox', 'radio', 'submit', 'button'].includes(el.type)) return false
     const auto = el.getAttribute('autocomplete') ?? ''
     if (el instanceof HTMLInputElement && el.type === 'password') return true
     if (/(^|\s)(cc-|one-time-code|current-password|new-password)/.test(auto)) return true
-    const words = [el.name, el.id, nameOf(el as HTMLElement), el.getAttribute('placeholder')].join(' ')
+    const words = [isField(el) ? el.name : '', el.id, nameOf(el as HTMLElement), el.getAttribute('placeholder')].join(' ')
     return secretWords.test(words.replace(/[_-]/g, ' ')) || secretWords.test(words)
   }
 
@@ -159,11 +169,10 @@ export function installPageReader() {
       if (/^(timer|marquee)$/.test(node.getAttribute('role') ?? '')) return
       if (isSecret(node)) {
         if (!visible(node)) return
-        const field = node as HTMLInputElement
-        secrets.push({ label: nameOf(field) || 'Private field', filled: !!field.value })
-        current.push(
-          `(private field "${nameOf(field)}": only the person can fill this in${field.value ? '; it is filled in' : ''})`,
-        )
+        const label = nameOf(node as HTMLElement)
+        const filled = !!(isField(node) ? node.value : (node as HTMLElement).innerText.trim())
+        secrets.push({ label: label || 'Private field', filled })
+        current.push(`(private field "${label}": only the person can fill this in${filled ? '; it is filled in' : ''})`)
         return
       }
       const role = roleOf(node)
@@ -200,6 +209,7 @@ export function installPageReader() {
       if (block) flush(node)
     }
 
+    for (const el of document.querySelectorAll('input[type=password]')) everSecret.add(el)
     walk(document.body ?? document.documentElement)
     flush(document.documentElement)
     const text = lines.map((line) => line.text)
@@ -227,6 +237,9 @@ export function installPageReader() {
 
   const money = /(?:[฿$€£¥]|THB|USD|EUR|GBP|JPY)\s?\d[\d,.]*\d|\d[\d,.]*\d?\s?(?:[฿$€£¥]|THB|USD|EUR|GBP|JPY|บาท)/i
 
+  const ownOf = <Type extends Element, Key extends keyof Type & string>(type: { prototype: Type }, key: Key, el: Type): Type[Key] =>
+    Object.getOwnPropertyDescriptor(type.prototype, key)!.get!.call(el)
+
   const describe = (ref: number) => {
     const el = get(ref)
     const form = isField(el) || el instanceof HTMLButtonElement ? el.form : el.closest('form')
@@ -235,7 +248,7 @@ export function installPageReader() {
     const block = el.closest('tr, li, article, [role=row], [role=listitem], fieldset, dialog, [role=dialog]')
     const around = block ?? form ?? el.parentElement
     const label = nameOf(el)
-    const totals = [...(form ?? document).querySelectorAll('tr, li, p, dl > div, div')]
+    const totals = [...(form ? Element.prototype.querySelectorAll.call(form, 'tr, li, p, dl > div, div') : [])]
       .filter((x) => x.childElementCount < 6 && /\b(total|amount due|to pay)\b|ยอดรวม|รวมทั้งสิ้น/i.test(x.textContent ?? ''))
       .map((x) => money.exec(clean((x as HTMLElement).innerText, 200))?.[0])
     const pageTotals = [...document.querySelectorAll('tr, li, p, dl > div, div')]
@@ -243,7 +256,11 @@ export function installPageReader() {
       .map((x) => money.exec(clean((x as HTMLElement).innerText, 200))?.[0])
     const fields = !form
       ? []
-      : [...form.elements].filter(isField).flatMap((field) => {
+      : [...ownOf(HTMLFormElement, 'elements', form)].flatMap((field) => {
+          if (field === button && field instanceof HTMLButtonElement) {
+            return [{ name: field.name, label: nameOf(field), value: field.name ? field.value : '', shown: '', hidden: true, secret: false }]
+          }
+          if (!isField(field) || field.matches(':disabled')) return []
           if (field instanceof HTMLInputElement) {
             if (['submit', 'button', 'reset', 'image', 'file'].includes(field.type) && field !== button) return []
             if (['checkbox', 'radio'].includes(field.type) && !field.checked) return []
@@ -263,16 +280,21 @@ export function installPageReader() {
             },
           ]
         })
-    const method = (button?.getAttribute('formmethod') ?? form?.getAttribute('method') ?? 'get').toLowerCase()
+    const method = (button?.getAttribute('formmethod') ?? (form && Element.prototype.getAttribute.call(form, 'method')) ?? 'get').toLowerCase()
+    const action = !form
+      ? ''
+      : button?.getAttribute('formaction')
+        ? (button as HTMLButtonElement).formAction
+        : ownOf(HTMLFormElement, 'action', form)
     return {
       ref,
       role: roleOf(el) ?? '',
       name: label,
-      context: clean((around as HTMLElement | null)?.innerText, 200),
+      context: clean(around ? ownOf(HTMLElement, 'innerText', around as HTMLElement) : '', 200),
       amount: (money.exec(label)?.[0] ?? totals.findLast(Boolean) ?? pageTotals.findLast(Boolean) ?? '').trim(),
       submits,
       method: submits || isField(el) ? method : '',
-      target: submits || isField(el) ? (form?.action ?? '') : el instanceof HTMLAnchorElement ? el.href : '',
+      target: submits || isField(el) ? action : el instanceof HTMLAnchorElement ? el.href : '',
       fields,
     }
   }

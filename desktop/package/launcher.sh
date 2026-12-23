@@ -3,7 +3,7 @@ here="$(dirname "$(readlink -f "$0")")"
 args=()
 for arg in "$@"; do
   case "$arg" in
-    --no-sandbox) echo "Inset does not run without its sandbox. If it fails to start, turn on unprivileged user namespaces on this computer." >&2 ;;
+    -*sandbox*) echo "Inset does not run without its sandbox. If it fails to start, turn on unprivileged user namespaces on this computer." >&2 ;;
     *) args+=("$arg") ;;
   esac
 done

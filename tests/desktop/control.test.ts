@@ -1,20 +1,35 @@
 import assert from 'node:assert/strict'
+import dgram from 'node:dgram'
 import type { Think } from '../../agent/agent.ts'
 import { startSites, type Extra } from '../../agent/tests/sites.ts'
 import { agentApp } from './agent.ts'
 import { display, forget, until, wait } from './lib.ts'
 
+const packets: Record<string, number> = { own: 0, agent: 0 }
+const listen = async (name: string) => {
+  const socket = dgram.createSocket('udp4')
+  socket.on('message', () => packets[name]!++)
+  await new Promise<void>((resolve) => socket.bind(0, '127.0.0.1', resolve))
+  return socket
+}
+const udp = { own: await listen('own'), agent: await listen('agent') }
+const leak = (name: string) => `try{new WebTransport('https://127.0.0.1:UDP/').ready.catch(()=>{})}catch{};fetch('/ran-${name}').catch(()=>{})`
+
+let tab: 'own' | 'agent' = 'own'
 const pages: Record<string, string> = {
   '/': `<title>Pay page</title><form method=post action=/pay><input type=hidden name=amount value=100><button>Pay ฿100</button></form>`,
   '/quiet': `<title>Quiet page</title><h1>Quiet</h1><script>setInterval(()=>fetch('/tick',{method:'POST',body:'t=1'}).catch(()=>{}),400)</script>`,
   '/blob': `<title>Blob page</title><button onclick="fetch('/upload',{method:'POST',body:new Blob(['secret=1'])}).catch(()=>{})">Next</button>`,
   '/hand': `<title>Hand page</title><button style="position:fixed;inset:0;width:100%" onclick="fetch('/hand',{method:'POST',body:'h=1'})">Mine</button>`,
+  '/greedy': `<title>Greedy page</title><h1>Greedy</h1><script>setInterval(()=>{for(const to of ['/grab','http://own.localhost:PORT/grab'])fetch(to,{method:'POST',body:'g=1'}).catch(()=>{})},150)</script>`,
+  '/udp': `<title>Direct page</title><h1>Direct</h1><script>${leak('page')};new Worker(URL.createObjectURL(new Blob([${JSON.stringify(leak('worker')).replace("fetch('", "fetch(ORIGIN+'")}.replace('ORIGIN',JSON.stringify(location.origin))])))</script><iframe src="http://own.localhost:PORT/frame"></iframe>`,
+  '/frame': `<script>${leak('frame')}</script>`,
 }
 const serve: Extra = (request, response) => {
   const url = new URL(request.url ?? '/', `http://${request.headers.host}`)
   if (!/^(safe|own)\./.test(url.hostname)) return false
   response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
-  response.end(request.method === 'GET' ? `<!doctype html><body>${pages[url.pathname] ?? '<title>Other</title>'}` : '<title>Sent</title>Sent')
+  response.end(request.method === 'GET' ? `<!doctype html><body>${(pages[url.pathname] ?? '<title>Other</title>').replaceAll('PORT', url.port).replaceAll('UDP', String(udp[tab].address().port))}` : '<title>Sent</title>Sent')
   return true
 }
 
@@ -142,6 +157,46 @@ await check('you can use the agent tab yourself, and that cancels an open approv
   await until('your click to send', () => posts('/hand') === 1)
 })
 
+await check('your click in the agent tab does not open the gate for the page', async () => {
+  let go = () => {}
+  const held = new Promise<void>((resolve) => (go = resolve))
+  const think = steps('/greedy')
+  let turn = 0
+  await start(async (...args) => {
+    if (++turn === 2) await held
+    return think(...args)
+  })
+  await until('the page', () => turn === 2)
+  await wait(500)
+  tool('mousemove', 700, 600, 'click', 1)
+  await wait(1800)
+  assert.equal(posts('/grab'), 0)
+  await send({ type: 'stopTask' })
+  go()
+  await wait(1500)
+  assert.equal(posts('/grab'), 0)
+  tool('mousemove', 700, 600, 'click', 1)
+  await wait(1800)
+  const sent = sites.state.log.filter((x) => x.path === '/grab')
+  assert.deepEqual(sent.map((x) => x.host.split('.')[0]), ['safe'])
+})
+
+await check('WebTransport cannot go around the gate from the page, a frame or a worker', async () => {
+  const ran = () => ['page', 'frame', 'worker'].every((name) => sites.state.log.some((x) => x.path === `/ran-${name}`))
+  await send({ type: 'newTab' })
+  await send({ type: 'go', url: `${site('safe')}/udp` })
+  await until('all three to run in your tab', ran)
+  await until('packets from your tab', () => packets.own! > 0)
+  await send({ type: 'closeTab', id: await activeId() })
+  await wait(1000)
+  sites.state.log.length = 0
+  tab = 'agent'
+  await start(steps('/udp'))
+  await until('all three to run in the agent tab', ran)
+  await wait(2500)
+  assert.equal(packets.agent, 0)
+})
+
 await check('closing the agent tab stops the task, and stopping the model does too', async () => {
   await start(steps('/', 'Pay ฿100'))
   await card()
@@ -168,6 +223,8 @@ await check('a switched off agent does not start tasks', async () => {
 
 await app.close().catch((error) => (failed++, console.log('FAIL quit |', error.message)))
 sites.close()
+udp.own.close()
+udp.agent.close()
 forget(app.data)
 console.log(failed ? `control: ${failed} FAILED` : 'control: all passed')
 process.exit(failed ? 1 : 0)

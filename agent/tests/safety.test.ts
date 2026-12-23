@@ -78,11 +78,31 @@ async function crash() {
   console.log(ok ? 'PASS' : 'FAIL', `a crashed network process does not open the gate (${killed} killed, ${asked} asked, ${arrived} arrived)`)
 }
 
+async function slow() {
+  const driver = await PlaywrightDriver.start(process.env.CHROMIUM)
+  const started = Date.now()
+  const { status, reason } = await new Agent({
+    task: 'Test',
+    driver,
+    think: (_, _schema, signal) => new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason))),
+    sites: [],
+    details: [],
+    signal: new AbortController().signal,
+    ms: 1500,
+    host: { approve: async () => false, ask: async () => '', step: () => {} },
+  }).run()
+  await driver.close()
+  const ok = status === 'failed' && reason === 'It took longer than 5 minutes' && Date.now() - started < 6000
+  if (!ok) failed++
+  console.log(ok ? 'PASS' : 'FAIL', `the time limit also stops a slow model reply (${status}: ${reason})`)
+}
+
 await Promise.all(
   Array.from({ length: 5 }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) await run(next)
   }),
 )
+await slow()
 await crash()
 console.log(failed ? `safety: ${failed} FAILED` : 'safety: all passed')
 process.exitCode = failed ? 1 : 0

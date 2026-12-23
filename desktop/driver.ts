@@ -1,9 +1,13 @@
 import type { OnBeforeRequestListenerDetails, Session, WebContents } from 'electron'
 import { CdpPage } from '../agent/cdp.ts'
 import type { Decide, Driver, Request } from '../agent/driver.ts'
+import { related, siteOf } from '../agent/policy.ts'
 
 const afterTaskMs = 10_000
-const hidden = `for (const name of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'WebTransport', 'SharedWorker']) delete globalThis[name]`
+const hidden = `for (const name of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'WebTransport', 'SharedWorker'])
+  Object.defineProperty(globalThis, name, { value: undefined, configurable: false, writable: false })
+if (globalThis.Navigator) delete Navigator.prototype.serviceWorker`
+const attach = { autoAttach: true, waitForDebuggerOnStart: true, flatten: true }
 
 export class AgentGate {
   #session: Session
@@ -24,6 +28,7 @@ export class AgentGate {
 
   set(decide?: Decide) {
     this.#decide = decide
+    this.#usedAt = -Infinity
   }
 
   used() {
@@ -49,7 +54,10 @@ export class AgentGate {
     }
     if (this.#decide) return readable && this.#decide(request)
     if (method === 'GET' || method === 'HEAD') return !/^wss?:/.test(url)
-    return Date.now() - this.#usedAt < afterTaskMs
+    const page = siteOf(details.webContents?.getURL() ?? '')
+    if (request.ping || !related(siteOf(url), page) || Date.now() - this.#usedAt >= afterTaskMs) return false
+    this.#usedAt = -Infinity
+    return true
   }
 }
 
@@ -58,7 +66,6 @@ export class ElectronDriver extends CdpPage implements Driver {
   #gate: AgentGate
   #sending: { count: number }
   #onInput: () => void = () => {}
-  #input: (event: Electron.Event, input: Electron.InputEvent) => void
 
   private constructor(contents: WebContents, gate: AgentGate) {
     const sending = { count: 0 }
@@ -72,15 +79,27 @@ export class ElectronDriver extends CdpPage implements Driver {
           if (input) sending.count--
         }
       },
-      on: (listener) => contents.debugger.on('message', (_, method, params) => listener(method, params)),
+      on: (listener) => contents.debugger.on('message', (_, method, params, child) => child || listener(method, params)),
     })
     this.#contents = contents
     this.#gate = gate
     this.#sending = sending
-    this.#input = (_, { type }) => {
-      if (/^(mouseDown|rawKeyDown|keyDown|char|gestureTap|touchStart)$/.test(type)) this.userInput()
+    contents.debugger.on('message', this.#attached)
+  }
+
+  #attached = async (_: Electron.Event, method: string, params: { sessionId: string; targetInfo: { type: string } }) => {
+    if (method !== 'Target.attachedToTarget') return
+    const send = (name: string, options = {}) => this.#contents.debugger.sendCommand(name, options, params.sessionId)
+    try {
+      await send('Target.setAutoAttach', attach)
+      if (params.targetInfo.type === 'iframe') {
+        await send('Page.enable')
+        await send('Page.addScriptToEvaluateOnNewDocument', { source: hidden, runImmediately: true })
+      } else await send('Runtime.evaluate', { expression: hidden })
+      await send('Runtime.runIfWaitingForDebugger')
+    } catch {
+      return
     }
-    contents.on('input-event', this.#input)
   }
 
   static async start(contents: WebContents, gate: AgentGate): Promise<ElectronDriver> {
@@ -93,6 +112,7 @@ export class ElectronDriver extends CdpPage implements Driver {
     const driver = new ElectronDriver(contents, gate)
     await driver.start()
     await contents.debugger.sendCommand('Page.addScriptToEvaluateOnNewDocument', { source: hidden, runImmediately: true })
+    await contents.debugger.sendCommand('Target.setAutoAttach', attach)
     return driver
   }
 
@@ -113,7 +133,7 @@ export class ElectronDriver extends CdpPage implements Driver {
   close() {
     this.#gate.set()
     if (this.#contents.isDestroyed()) return
-    this.#contents.off('input-event', this.#input)
+    this.#contents.debugger.off('message', this.#attached)
     if (this.#contents.debugger.isAttached()) this.#contents.debugger.detach()
   }
 }

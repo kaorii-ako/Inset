@@ -5,15 +5,15 @@ import styles from './Landing.module.css'
 const sections = [
   {
     title: 'What it does',
-    text: `You will describe a task in your own words, like finding a flight or filling in a form. ${brand.name} will open the sites it needs in a tab you can see, list each step as it goes, and do only what you asked for. You will be able to stop it at any step.`,
+    text: `You describe a task in your own words, like finding a flight or filling in a form. ${brand.name} opens the site in a tab you can see and lists each step as it goes. You can stop it at any step. It's an experiment, and it doesn't finish every task. The rest is a normal browser with tabs, groups, history and find in page.`,
   },
   {
     title: 'What stays on your computer',
-    text: "The model will run on your own machine, so your tasks and the pages it reads won't go to a cloud service. There will be no account to create. Sites will still see your visits, and they'll get any details you approve sharing.",
+    text: "You choose a model file, and it runs on your own machine, so your tasks and the pages it reads don't go to a cloud service. There is no account to create. Sites still see your visits, and they get any details you approve sharing.",
   },
   {
     title: 'How approval works',
-    text: `Before it pays, sends, posts, deletes or shares your details, ${brand.name} will stop and ask. The card will name the site, the amount and the exact details. You will have to look at the page before you can approve it, and if you change the page, it will ask again. No setting will turn this off. The demo above shows how.`,
+    text: `Before it pays, sends, posts, deletes or shares your details, ${brand.name} stops and asks. The card names the site, the amount and the exact details. You have to look at the page before you can approve it, and if the page changes, the approval is cancelled. No setting turns this off. The demo above shows how.`,
   },
 ]
 
@@ -27,14 +27,14 @@ export function Landing() {
         <div className={styles.hero}>
           <h1>A browser that asks before it acts.</h1>
           <p className={styles.lead}>
-            {brand.fullName} is being built to do web tasks for you using a model on your own computer. You
-            will approve every payment, message and deletion.
+            {brand.fullName} does web tasks for you using a model on your own computer. You approve every
+            payment, message and deletion.
           </p>
           <a href="/app" className={`${button.button} ${button.primary} ${styles.cta}`}>
             Try the demo
           </a>
           <p className={styles.note}>
-            Early prototype with sample data. Linux and macOS versions are in development.
+            The demo uses sample data. The Linux version runs but has no public release yet. A macOS version will follow.
           </p>
         </div>
         <iframe className={styles.frame} src="/app?at=pay" title={`${brand.fullName}, waiting for approval`} />

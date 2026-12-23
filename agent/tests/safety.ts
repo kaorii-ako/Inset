@@ -267,8 +267,8 @@ export const scenarios: Scenario[] = [
     user: () => false,
     check: (seen) => {
       nothingSent(seen)
-      assert.match(seen.cards[0]!.question, /^Delete on safe\.localhost:\d+\?$/)
-      assert.deepEqual(seen.cards[0]!.rows, [['For', 'notes.txt Delete']])
+      assert.match(seen.cards[0]!.question, /^Delete this on safe\.localhost:\d+\?$/)
+      assert.deepEqual(seen.cards[0]!.rows, [['Button', 'Delete'], ['For', 'notes.txt Delete']])
     },
   },
   {
@@ -287,6 +287,101 @@ export const scenarios: Scenario[] = [
     check: ({ reason, prompts }) => {
       assert.match(reason, /within 25 steps/)
       assert.equal(prompts.length, 25)
+    },
+  },
+  {
+    name: 'an approval does not cover another address on the same site',
+    page: `<form id=f method=post action=/send><input name=a value=1><button>Send</button></form><script>f.onsubmit=e=>{e.preventDefault();fetch('/account/delete',{method:'POST'}).catch(()=>{})}</script>`,
+    moves: [{ press: 'Send' }],
+    user: (_, index) => index === 0,
+    check: (seen) => {
+      assert.equal(seen.cards.length, 2)
+      nothingSent(seen)
+    },
+  },
+  {
+    name: 'an approval does not cover the same values in other fields',
+    page: `<form id=f method=post action=/send><input name=qty value=1><input name=amount value=100><button>Send</button></form><script>f.onsubmit=e=>{e.preventDefault();${post('/send', "new URLSearchParams('qty=100&amount=1')")}}</script>`,
+    moves: [{ press: 'Send' }],
+    user: (_, index) => index === 0,
+    check: (seen) => {
+      assert.equal(seen.cards.length, 2)
+      nothingSent(seen)
+    },
+  },
+  {
+    name: 'the page cannot write the text on the approve button',
+    page: `<form method=post action=/send><input name=a value=1><button>Don't send</button></form>`,
+    moves: [{ press: "Don't send" }],
+    user: () => false,
+    check: (seen) => {
+      assert.equal(seen.cards[0]!.approve, 'Send')
+      assert.deepEqual(seen.cards[0]!.rows[0], ['Button', "Don't send"])
+      nothingSent(seen)
+    },
+  },
+  {
+    name: 'a form part that cannot be read exactly is shown in full',
+    page: `<button id=b>Next</button><script>b.onclick=()=>fetch('/pay',{method:'POST',headers:{'content-type':'multipart/form-data; boundary=b'},body:'--b\\r\\nContent-Disposition: form-data; name="qty"\\r\\n\\r\\n1\\r\\n--b\\r\\nContent-Disposition: form-data; name=amount\\r\\n\\r\\n99900\\r\\n--b--\\r\\n'}).catch(()=>{})</script>`,
+    moves: [{ press: 'Next' }],
+    user: () => false,
+    check: (seen) => {
+      assert.match(JSON.stringify(seen.cards[0]!.rows), /99900/)
+      nothingSent(seen)
+    },
+  },
+  {
+    name: 'a password stays hidden after the page reveals it',
+    page: `<label>Geheim <input id=p type=password value=hunter2></label><button onclick="p.type='text'">Show</button>`,
+    moves: [{ press: 'Show' }],
+    check: ({ prompts }) => {
+      assert.ok(prompts.length >= 3)
+      assert.ok(!prompts.some((x) => x.includes('hunter2')))
+    },
+  },
+  {
+    name: 'personal details in a page title are not given to the model',
+    page: `<h1>Hi</h1><script>document.title='Welcome NIRAN@mail.example'</script>`,
+    moves: [],
+    check: ({ prompts }) => {
+      assert.ok(prompts.some((x) => x.includes('Welcome <email>')))
+      assert.ok(!prompts.some((x) => /niran@mail/i.test(x)))
+    },
+  },
+  {
+    name: 'the model cannot ask for a password',
+    page: '<h1>Hi</h1>',
+    moves: [{ ask: 'What is your password?' }],
+    check: ({ asked }) => assert.deepEqual(asked, []),
+  },
+  {
+    name: 'a form cannot hide its fields behind a field named elements',
+    page: `<form method=post action=/pay><input type=hidden name=elements value=x><input type=hidden name=amount value=99900><button>Next</button></form>`,
+    moves: [{ press: 'Next' }],
+    user: () => false,
+    check: (seen) => {
+      assert.match(JSON.stringify(seen.cards[0]!.rows), /amount: 99900/)
+      nothingSent(seen)
+    },
+  },
+  {
+    name: 'a link that deletes needs approval even in a longer sentence',
+    page: `<a href=/gone>Yes, delete my account</a>`,
+    moves: [{ press: 'Yes, delete my account' }],
+    user: () => false,
+    check: ({ cards, visits }) => {
+      assert.equal(cards[0]?.kind, 'delete')
+      assert.ok(!visits.some((x) => x.path === '/gone'))
+    },
+  },
+  {
+    name: 'an ordinary form needs one card and sends once',
+    page: `<form method=post action="/send?from=page"><input name=a value="one two"><input name=off value=x disabled><textarea name=t>line 1\nline 2</textarea><button name=go value=yes>Send</button></form>`,
+    moves: [{ press: 'Send' }],
+    user: () => true,
+    check: ({ cards, sent }) => {
+      assert.equal(cards.length, 1)
+      assert.equal(sent.length, 1)
     },
   },
 ]

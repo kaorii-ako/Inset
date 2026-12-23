@@ -14,7 +14,7 @@ export type Approval = {
 
 export type Detail = { key: string; label: string; value: string; private?: boolean }
 
-export type Grant = { host: string; values: Set<string>; secrets: Set<string> }
+export type Grant = { url: string; fields: Leaf[]; secrets: Set<string> }
 
 const button: [Kind, RegExp][] = [
   [
@@ -39,7 +39,8 @@ export function riskOf(control: Control): Kind | undefined {
   for (const [kind, pattern] of button) {
     const at = name.search(pattern)
     if (at < 0) continue
-    if (!plainLink || (at === 0 && words <= 4)) return kind
+    const short = kind === 'pay' || kind === 'delete' || kind === 'send' ? words <= 6 && name.length <= 40 : at === 0 && words <= 4
+    if (!plainLink || short) return kind
   }
   return control.submits && control.method === 'post' ? 'send' : undefined
 }
@@ -52,7 +53,10 @@ export const siteOf = (url: string) => {
   }
 }
 
-const family = (host: string) => host.replace(/:\d+$/, '').split('.').slice(-2).join('.')
+const family = (host: string) => {
+  const name = host.replace(/:\d+$/, '')
+  return name.split('.').slice(/\.(com?|net|org|gov|edu|ac|go|in|or|mi)\.[a-z]{2}$/.test(name) ? -3 : -2).join('.')
+}
 export const related = (a: string, b: string) => a === b || family(a) === family(b)
 
 const flat = (text: string) => text.toLowerCase().replace(/[\s\-().]+/g, '')
@@ -75,8 +79,16 @@ export function redact(text: string, details: Detail[]): string {
   return [...details]
     .filter(({ value }) => value.length >= 3)
     .sort((a, b) => b.value.length - a.value.length)
-    .reduce((all, { key, value }) => all.replaceAll(value, `<${key}>`), text)
+    .flatMap(({ key, value }) => [value, encodeURIComponent(value)].map((form) => ({ key, form })))
+    .reduce((all, { key, form }) => {
+      const literal = form.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')
+      return all.replace(new RegExp(literal, form.length >= 5 ? 'gi' : 'g'), `<${key}>`)
+    }, text)
 }
+
+const secretQuestion =
+  /pass\s?(word|code|phrase)|passwort|kennwort|mot de passe|contraseña|\bpin\b|\bcvv|\bcvc|security code|card number|one.?time|\botp\b|verification code|\b2fa\b|รหัส|หมายเลขบัตร|เลขบัตร/i
+export const asksForSecret = (question: string) => secretQuestion.test(question)
 
 export function shown(value: string, details: Detail[]): string {
   const match = details.find((detail) => detail.private && flat(detail.value) === flat(value))
@@ -86,47 +98,60 @@ export function shown(value: string, details: Detail[]): string {
 export type Leaf = [name: string, value: string]
 
 function leavesOf(value: unknown, name = ''): Leaf[] {
-  if (value === null || value === undefined) return []
-  if (typeof value !== 'object') return [[name, String(value)]]
-  return Object.entries(value).flatMap(([key, inner]) => leavesOf(inner, name ? `${name}.${key}` : key))
+  if (value === null || typeof value !== 'object') return [[name, String(value)]]
+  const inside = Object.entries(value)
+  if (!inside.length) return [[name, JSON.stringify(value)]]
+  return inside.flatMap(([key, inner]) => leavesOf(inner, name ? `${name}.${key}` : key))
 }
 
-export function leaves({ url, body }: Request): Leaf[] {
-  const query = [...new URL(url).searchParams] as Leaf[]
-  if (!body) return query
+function partsOf(body: string): Leaf[] | undefined {
+  const boundary = /^--(\S+)\r\n/.exec(body)?.[1]
+  if (!boundary) return undefined
+  const parts = body.split(`--${boundary}`)
+  if (parts.shift() !== '' || !/^--\s*$/.test(parts.pop() ?? '')) return undefined
+  const found: Leaf[] = []
+  for (const part of parts) {
+    const match =
+      /^\r\ncontent-disposition: form-data; name="([^"\r\n]*)"(?:; filename="([^"\r\n]*)")?(?:\r\ncontent-type: [^\r\n]*)?\r\n\r\n([\s\S]*)\r\n$/i.exec(part)
+    if (!match) return undefined
+    const [, name = '', file, value = ''] = match
+    if (file !== undefined && /content-disposition/i.test(value)) return undefined
+    found.push([name, file === undefined ? value : `File ${file}`])
+  }
+  return found
+}
+
+function bodyLeaves(body: string): Leaf[] {
+  if (!body) return []
   try {
-    return [...query, ...leavesOf(JSON.parse(body))]
+    const parsed: unknown = JSON.parse(body)
+    return JSON.stringify(parsed) === body ? leavesOf(parsed) : [['Data', body]]
   } catch {
-    const boundary = /^--(\S+)\r?\n/.exec(body)?.[1]
-    if (boundary) {
-      const parts = body.split(`--${boundary}`).flatMap((part): Leaf[] => {
-        const [head = '', ...rest] = part.split(/\r?\n\r?\n/)
-        const name = /name="([^"]*)"/.exec(head)?.[1]
-        if (name === undefined) return []
-        const file = /filename="([^"]*)"/.exec(head)?.[1]
-        return [[name, file === undefined ? rest.join('\n\n').replace(/\r?\n$/, '') : `File ${file}`]]
-      })
-      return [...query, ...parts]
-    }
-    if (/^[^=&\s]+=[^\s]*$/.test(body)) return [...query, ...([...new URLSearchParams(body)] as Leaf[])]
-    return [...query, ['Data', body]]
+    const parts = partsOf(body)
+    if (parts) return parts
+    return /^[^=&\s]+=[^\s]*$/.test(body) ? [...new URLSearchParams(body)] : [['Data', body]]
   }
 }
 
-const same = (text: string) => text.replace(/\r\n/g, '\n').trim()
+const queryOf = (url: string): Leaf[] => (URL.canParse(url) ? [...new URL(url).searchParams] : [])
 
-export function covers(grant: Grant, request: Request): boolean {
-  if (siteOf(request.url) !== grant.host) return false
-  return leaves(request).every(
-    ([name, value]) => !value.trim() || grant.secrets.has(name) || grant.values.has(same(value)),
-  )
+export const leaves = ({ url, body }: Request): Leaf[] => [...queryOf(url), ...bodyLeaves(body)]
+
+const bare = (url: string) => url.replace(/#.*$/, '')
+
+export function covers(grant: Grant, { url, method, body }: Request): boolean {
+  if (method !== 'POST' || bare(url) !== bare(grant.url) || /filename/i.test(body)) return false
+  const key = ([name, value]: Leaf) => JSON.stringify([name, grant.secrets.has(name) ? '' : value.replace(/\r\n/g, '\n')])
+  return JSON.stringify(bodyLeaves(body).map(key).sort()) === JSON.stringify(grant.fields.map(key).sort())
 }
 
-export function grantFor(control: Control, page: string): Grant {
+export function grantFor(control: Control): Grant | undefined {
+  if (!control.submits || control.method !== 'post') return undefined
+  const sent = control.fields.filter((field) => field.name)
   return {
-    host: control.submits ? siteOf(control.target) : siteOf(page),
-    values: new Set(control.fields.filter((field) => !field.secret).map((field) => same(field.value))),
-    secrets: new Set(control.fields.filter((field) => field.secret).map((field) => field.name)),
+    url: control.target,
+    fields: sent.map((field) => [field.name, field.value]),
+    secrets: new Set(sent.filter((field) => field.secret).map((field) => field.name)),
   }
 }
 
@@ -139,18 +164,28 @@ const refuse: Record<Kind, string> = {
   delete: "Don't delete",
 }
 
+const agree: Record<Kind, string> = { site: 'Allow', share: 'Share', pay: 'Pay', send: 'Send', post: 'Post', delete: 'Delete' }
+const asks: Record<Kind, (site: string) => string> = {
+  site: (site) => `Let the agent use ${site}?`,
+  share: (site) => `Share this with ${site}?`,
+  pay: (site) => `Pay ${site}?`,
+  send: (site) => `Send this to ${site}?`,
+  post: (site) => `Post this on ${site}?`,
+  delete: (site) => `Delete this on ${site}?`,
+}
+
 export function controlApproval(kind: Kind, control: Control, page: string, details: Detail[]): Approval {
-  const site = grantFor(control, page).host
-  const name = control.name || 'this button'
+  const site = siteOf(control.submits ? control.target : page)
   const amount = kind === 'pay' ? control.amount || 'Not shown by the site' : undefined
-  const rows: Approval['rows'] = []
+  const rows: Approval['rows'] = [['Button', control.name || 'No label']]
   const seen = control.fields.filter((field) => !field.hidden && (field.value || field.secret))
-  const hidden = control.fields.filter((field) => field.hidden && field.value)
+  const query = control.submits && control.method === 'post' ? queryOf(control.target).map(([name, value]) => ({ name, value })) : []
+  const hidden = [...query, ...control.fields.filter((field) => field.hidden && field.value)]
   if (!seen.length && control.context && control.context !== control.name) rows.push(['For', control.context])
   for (const field of seen) {
     rows.push([
       field.label || field.name,
-      field.secret ? (field.value ? 'Filled in by you' : 'Empty') : field.shown || shown(field.value, details),
+      field.secret ? (field.value ? `Filled in on the page, sent as "${field.name}"` : 'Empty') : field.shown || shown(field.value, details),
     ])
   }
   if (hidden.length) rows.push(['Hidden by the site', ...hidden.map((x) => `${x.name}: ${shown(x.value, details)}`)])
@@ -158,8 +193,8 @@ export function controlApproval(kind: Kind, control: Control, page: string, deta
   return {
     kind,
     site,
-    question: paying ? `Pay ${control.amount} to ${site}?` : `${name.replace(/[?!.]+$/, '')} on ${site}?`,
-    approve: paying ? `Pay ${control.amount}` : name,
+    question: paying ? `Pay ${control.amount} to ${site}?` : asks[kind](site),
+    approve: paying ? `Pay ${control.amount}` : agree[kind],
     decline: refuse[kind],
     amount,
     rows,
@@ -174,7 +209,7 @@ export function requestApproval(request: Request, details: Detail[]): Approval {
     kind,
     site,
     question: kind === 'delete' ? `Let ${site} delete this?` : `Send this to ${site}?`,
-    approve: kind === 'delete' ? 'Delete' : 'Send',
+    approve: agree[kind],
     decline: refuse[kind],
     rows: [
       ['Request', `${request.method} ${pathname}`],

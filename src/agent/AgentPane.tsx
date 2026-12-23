@@ -84,6 +84,7 @@ export function AgentPane(props: Props) {
         {question && (
           <div className={styles.block}>
             <p className={styles.problem}>{question.text}</p>
+            <p className={styles.quiet}>Never type passwords, codes or card numbers here.</p>
             <Button onClick={act(question.onContinue)}>Continue</Button>
           </div>
         )}
