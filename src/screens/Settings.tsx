@@ -21,15 +21,7 @@ const themes: [Theme, string][] = [
 
 export function Settings({ modelRunning, agentActive, onModel, history, onHistory, onClear }: Props) {
   const id = useId()
-  const dialog = useRef<HTMLDialogElement>(null)
-  const keep = useRef<HTMLButtonElement>(null)
   const [theme, setTheme] = useState(readTheme)
-  const [cleared, setCleared] = useState(false)
-
-  const ask = () => {
-    dialog.current?.showModal()
-    keep.current?.focus()
-  }
 
   return (
     <div className={styles.column}>
@@ -59,15 +51,11 @@ export function Settings({ modelRunning, agentActive, onModel, history, onHistor
           </span>
           <input type="checkbox" checked={history} onChange={(event) => onHistory(event.target.checked)} />
         </label>
-        <div className={styles.row}>
-          <div>
-            Clear browsing data
-            <p className={styles.hint} role="status">
-              {cleared ? 'Browsing data cleared.' : "Recent sites and your tabs' back and forward history."}
-            </p>
-          </div>
-          <Button onClick={ask}>Clear data</Button>
-        </div>
+        <ClearData
+          hint="Recent sites and your tabs' back and forward history."
+          warning="This removes your recent sites and every tab's back and forward history. Open tabs and saved passwords stay."
+          onClear={onClear}
+        />
       </Section>
 
       <Section title="Passwords">
@@ -100,14 +88,34 @@ export function Settings({ modelRunning, agentActive, onModel, history, onHistor
           ))}
         </div>
       </Section>
+    </div>
+  )
+}
 
-      <dialog ref={dialog} className={styles.dialog} aria-labelledby={`${id}-clear`}>
-        <form method="dialog">
-          <h2 id={`${id}-clear`}>Clear browsing data?</h2>
-          <p>
-            This removes your recent sites and every tab's back and forward history. Open tabs and saved
-            passwords stay.
+export function ClearData({ hint, warning, onClear }: { hint: string; warning: string; onClear: () => void }) {
+  const id = useId()
+  const dialog = useRef<HTMLDialogElement>(null)
+  const keep = useRef<HTMLButtonElement>(null)
+  const [cleared, setCleared] = useState(false)
+  const ask = () => {
+    dialog.current?.showModal()
+    keep.current?.focus()
+  }
+  return (
+    <>
+      <div className={styles.row}>
+        <div>
+          Clear browsing data
+          <p className={styles.hint} role="status">
+            {cleared ? 'Browsing data cleared.' : hint}
           </p>
+        </div>
+        <Button onClick={ask}>Clear data</Button>
+      </div>
+      <dialog ref={dialog} className={styles.dialog} aria-labelledby={id}>
+        <form method="dialog">
+          <h3 id={id}>Clear browsing data?</h3>
+          <p>{warning}</p>
           <div className={styles.actions}>
             <Button
               type="submit"
@@ -125,11 +133,11 @@ export function Settings({ modelRunning, agentActive, onModel, history, onHistor
           </div>
         </form>
       </dialog>
-    </div>
+    </>
   )
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+export function Section({ title, children }: { title: string; children: ReactNode }) {
   const id = useId()
   return (
     <section className={styles.section} aria-labelledby={id}>
@@ -139,7 +147,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-function Fact({ name, value }: { name: string; value: string }) {
+export function Fact({ name, value }: { name: string; value: string }) {
   return (
     <div className={styles.row}>
       <dt>{name}</dt>

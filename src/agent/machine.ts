@@ -28,6 +28,7 @@ export type Step = {
   site: Place
   ms: number
   log: string[]
+  outcome?: 'ok' | 'declined' | 'failed' | 'handed over'
   approval?: { needed: (facts: Facts) => boolean; card: (facts: Facts) => Card }
 }
 
@@ -45,6 +46,8 @@ export type State = {
   decision?: 'approved' | 'declined'
   problem?: Problem
   found?: string
+  thinking?: boolean
+  result?: string
 }
 
 export type Event =
@@ -188,6 +191,7 @@ export function truth({ shared, payment }: Facts): string {
 
 export function outcome(state: State): string | undefined {
   const { status, facts, current, decision } = state
+  if (state.result !== undefined) return state.result
   if (status === 'stopped') {
     const where =
       decision === 'approved'

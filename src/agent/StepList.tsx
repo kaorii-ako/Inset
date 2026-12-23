@@ -7,9 +7,9 @@ export function StepList({ state }: { state: State }) {
   const [open, setOpen] = useState<number>()
   const end = useRef<HTMLLIElement>(null)
   const { steps, status, current, messages } = state
-  const planning = status === 'planning'
+  const planning = status === 'planning' || !!state.thinking
   const shown = steps.slice(0, planning ? current : current + 1).map((step, index) => ({ step, index }))
-  const groups = shown.filter(({ step, index }) => step.site !== steps[index - 1]?.site)
+  const groups = shown.filter(({ step, index }) => step.site.domain !== steps[index - 1]?.site.domain)
 
   useEffect(() => {
     end.current?.parentElement?.scrollTo({ top: end.current.offsetTop })
@@ -20,7 +20,7 @@ export function StepList({ state }: { state: State }) {
     const note = noteFor(state, index)
     const expanded = open === index
     return (
-      <li key={step.text}>
+      <li key={index}>
         <button
           type="button"
           className={styles.row}
@@ -51,7 +51,7 @@ export function StepList({ state }: { state: State }) {
       {planning && (
         <li className={styles.row} data-current>
           <LoaderCircle className={styles.spinner} aria-hidden />
-          <span className={styles.text}>Working out the steps</span>
+          <span className={styles.text}>{state.thinking && current ? 'Working out the next step' : 'Working out the steps'}</span>
         </li>
       )}
       {messages.map((message, index) => (
@@ -65,10 +65,13 @@ export function StepList({ state }: { state: State }) {
   )
 }
 
-const isDeclined = (state: State, index: number) => index === state.current && state.decision === 'declined'
+const isDeclined = (state: State, index: number) =>
+  state.steps[index]?.outcome === 'declined' || (index === state.current && state.decision === 'declined')
 
 function noteFor(state: State, index: number): string | undefined {
   if (isDeclined(state, index)) return 'You declined this'
+  if (state.steps[index]?.outcome === 'failed') return "This didn't work"
+  if (state.steps[index]?.outcome === 'handed over') return 'You did this part yourself'
   if (state.byUser.includes(index)) return 'You did this yourself'
   if (index === state.current && state.rereads) return 'You used the page. Reading it again'
   return undefined
@@ -77,12 +80,14 @@ function noteFor(state: State, index: number): string | undefined {
 function logFor(state: State, index: number): string[] {
   const { steps, current, status, decision } = state
   if (state.byUser.includes(index)) return ['done by you, no agent actions']
+  if (steps[index]?.outcome && steps[index].log.length) return steps[index].log
   if (index < current || decision === 'approved') return steps[index]?.log ?? []
   return status === 'working' && !decision && !state.rereads ? ['in progress'] : ['not done']
 }
 
 function StepIcon({ state, index }: { state: State; index: number }) {
   if (isDeclined(state, index)) return <Ban aria-label="Declined" />
+  if (state.steps[index]?.outcome === 'failed') return <CircleX aria-label="Didn't work" />
   if (index < state.current) return <Check aria-label="Done" />
   switch (state.status) {
     case 'waiting':

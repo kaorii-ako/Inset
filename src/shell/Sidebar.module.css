@@ -251,3 +251,27 @@ details:not([open]):has(.dot[data-waiting]) > .group::after {
 .sidebar[data-collapsed] :is(.row, .tile):is(:hover, :focus-visible) .label {
   opacity: 1;
 }
+
+.image {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 2px;
+  object-fit: contain;
+}
+
+.spinner {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}

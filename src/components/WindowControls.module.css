@@ -37,3 +37,18 @@
     display: none;
   }
 }
+
+.real {
+  display: flex;
+  flex: none;
+  gap: var(--s1);
+}
+
+.real button:nth-child(2) svg {
+  width: 12px;
+  height: 12px;
+}
+
+.native {
+  width: 64px;
+}

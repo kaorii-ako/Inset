@@ -15,7 +15,9 @@ type Props = {
   dispatch: Dispatch<Event>
   modelRunning: boolean
   offline: boolean
-  sample: string
+  sample?: string
+  setup?: { text: string; hint?: string; action?: string; onAction?: () => void }
+  question?: { text: string; onContinue: () => void }
   focusCard: boolean
   otherTab?: OtherTab
   locked: boolean
@@ -28,7 +30,7 @@ type Props = {
 }
 
 export function AgentPane(props: Props) {
-  const { state, dispatch, modelRunning, sample, width, onStart } = props
+  const { state, dispatch, modelRunning, sample, setup, question, width, onStart } = props
   const { status, card } = state
   const active = isActive(status)
   const result = outcome(state)
@@ -43,7 +45,7 @@ export function AgentPane(props: Props) {
       <div className={styles.pane}>
         <header className={styles.header}>
           <span data-status={status} className={styles.status}>
-            {status === 'idle' && !modelRunning ? 'Model stopped' : statusText[status]}
+            {question ? 'Needs you' : status === 'idle' && !modelRunning ? 'Model stopped' : statusText[status]}
           </span>
           {active && (
             <Button size="small" onClick={act(() => dispatch({ type: 'stop' }))}>
@@ -59,9 +61,11 @@ export function AgentPane(props: Props) {
           modelRunning && (
             <div className={styles.block}>
               <p className={styles.quiet}>It asks before it pays, sends, posts, deletes or shares your details.</p>
-              <Button className={styles.sample} onClick={act(() => onStart(sample))}>
-                {sample}
-              </Button>
+              {sample && (
+                <Button className={styles.sample} onClick={act(() => onStart(sample))}>
+                  {sample}
+                </Button>
+              )}
             </div>
           )
         ) : (
@@ -77,10 +81,25 @@ export function AgentPane(props: Props) {
             onDecline={act(() => dispatch({ type: 'decline' }))}
           />
         )}
-        <Problem {...props} act={act} />
-        {result && status !== 'failed' && <p className={styles.result}>{result}</p>}
+        {question && (
+          <div className={styles.block}>
+            <p className={styles.problem}>{question.text}</p>
+            <Button onClick={act(question.onContinue)}>Continue</Button>
+          </div>
+        )}
+        {setup && !active ? (
+          <div className={styles.block}>
+            <p className={styles.problem}>{setup.text}</p>
+            {setup.hint && <p className={styles.quiet}>{setup.hint}</p>}
+            {setup.action && <Button onClick={act(() => setup.onAction?.())}>{setup.action}</Button>}
+          </div>
+        ) : (
+          <Problem {...props} act={act} />
+        )}
+        {result && (status !== 'failed' || state.result !== undefined) && <p className={styles.result}>{result}</p>}
         <Composer
-          label={active ? 'Message the agent' : 'Describe a task'}
+          label={question ? 'Answer the agent' : active ? 'Message the agent' : 'Describe a task'}
+          disabled={!!setup && !active}
           onSend={(text) => (active ? dispatch({ type: 'message', text }) : onStart(text))}
         />
       </div>
@@ -106,7 +125,7 @@ function Problem({ state, modelRunning, offline, sample, act, ...on }: ProblemPr
           </Button>
         )}
         {problem === 'site' && <Button onClick={on.onOpenPage}>Open the page</Button>}
-        {problem === 'unknown' && <Button onClick={act(() => on.onStart(sample))}>Run the sample task</Button>}
+        {problem === 'unknown' && sample && <Button onClick={act(() => on.onStart(sample))}>Run the sample task</Button>}
       </div>
     </div>
   )
@@ -146,7 +165,7 @@ function Resizer({ width, onResize }: { width: number; onResize: (width: number)
   )
 }
 
-function Composer({ label, onSend }: { label: string; onSend: (text: string) => void }) {
+function Composer({ label, disabled, onSend }: { label: string; disabled?: boolean; onSend: (text: string) => void }) {
   const [text, setText] = useState('')
   const send = () => {
     if (!text.trim()) return
@@ -165,6 +184,7 @@ function Composer({ label, onSend }: { label: string; onSend: (text: string) => 
         rows={1}
         aria-label={label}
         placeholder={label}
+        disabled={disabled}
         value={text}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={(event) => {

@@ -5,7 +5,8 @@ import { activeTab, ordered, tabsReduce, urlOf, type Tabs, type TabsAction } fro
 import { newTabUrl, settingsUrl, shortUrl, toUrl } from './url.ts'
 
 assert.equal(toUrl('rail.example'), 'https://rail.example/')
-assert.equal(toUrl('localhost:5173/app'), 'https://localhost:5173/app')
+assert.equal(toUrl('localhost:5173/app'), 'http://localhost:5173/app')
+assert.equal(toUrl('localhost.example/app'), 'https://localhost.example/app')
 assert.equal(toUrl('http://a.example/x?q=1'), 'http://a.example/x?q=1')
 assert.equal(toUrl('192.168.1.1'), 'https://192.168.1.1/')
 for (const text of ['', 'osaka weather', '3.14', 'me@mail.example', 'javascript:alert(1)', 'file:///etc', 'https://', 'osaka']) {

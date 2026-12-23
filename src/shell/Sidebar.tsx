@@ -1,4 +1,4 @@
-import { ChevronRight, PanelLeft, Plus, Settings, X, type LucideIcon } from 'lucide-react'
+import { ChevronRight, LoaderCircle, PanelLeft, Plus, Settings, X, type LucideIcon } from 'lucide-react'
 import type { MouseEvent } from 'react'
 import { IconButton } from '../components/IconButton.tsx'
 import { isMac, WindowControls } from '../components/WindowControls.tsx'
@@ -9,6 +9,8 @@ export type TabView = {
   id: string
   title: string
   icon: LucideIcon
+  image?: string
+  loading?: boolean
   lang?: string
   pinned?: boolean
   group?: string
@@ -25,6 +27,7 @@ type Props = {
   onClose: (id: string) => void
   onNewTab: () => void
   onSettings: () => void
+  onMenu?: (id: string) => void
 }
 
 export function Sidebar({ tabs, collapsed, onToggle, onNewTab, onSettings, ...rows }: Props) {
@@ -48,7 +51,7 @@ export function Sidebar({ tabs, collapsed, onToggle, onNewTab, onSettings, ...ro
       <ul className={styles.pinned} aria-label="Pinned sites">
         {tabs
           .filter((tab) => tab.pinned)
-          .map(({ id, title, icon: Icon }) => (
+          .map(({ id, title, icon, image, loading }) => (
             <li key={id}>
               <button
                 type="button"
@@ -57,8 +60,9 @@ export function Sidebar({ tabs, collapsed, onToggle, onNewTab, onSettings, ...ro
                 aria-current={id === rows.activeId ? 'page' : undefined}
                 title={collapsed ? undefined : title}
                 onClick={() => rows.onActivate(id)}
+                onContextMenu={() => rows.onMenu?.(id)}
               >
-                <Icon />
+                <TabIcon icon={icon} image={image} loading={loading} />
                 {collapsed && <span className={styles.label}>{title}</span>}
               </button>
             </li>
@@ -96,10 +100,15 @@ export function Sidebar({ tabs, collapsed, onToggle, onNewTab, onSettings, ...ro
   )
 }
 
-type RowProps = { tab: TabView } & Pick<Props, 'activeId' | 'agentId' | 'agentWaiting' | 'collapsed' | 'onActivate' | 'onClose'>
+type RowProps = { tab: TabView } & Pick<Props, 'activeId' | 'agentId' | 'agentWaiting' | 'collapsed' | 'onActivate' | 'onClose' | 'onMenu'>
 
-function TabRow({ tab, activeId, agentId, agentWaiting, collapsed, onActivate, onClose }: RowProps) {
-  const { id, title, icon: Icon, lang } = tab
+function TabIcon({ icon: Icon, image, loading }: Pick<TabView, 'icon' | 'image' | 'loading'>) {
+  if (loading) return <LoaderCircle className={styles.spinner} aria-label="Loading" />
+  return image ? <img className={styles.image} src={image} alt="" /> : <Icon />
+}
+
+function TabRow({ tab, activeId, agentId, agentWaiting, collapsed, onActivate, onClose, onMenu }: RowProps) {
+  const { id, title, lang } = tab
   const close = (event: MouseEvent<HTMLButtonElement>) => {
     const item = event.currentTarget.closest('li')
     const nav = event.currentTarget.closest('nav')
@@ -116,9 +125,10 @@ function TabRow({ tab, activeId, agentId, agentWaiting, collapsed, onActivate, o
         aria-current={id === activeId ? 'page' : undefined}
         title={collapsed ? undefined : title}
         onClick={() => onActivate(id)}
+        onContextMenu={() => onMenu?.(id)}
       >
         <span className={styles.favicon}>
-          <Icon />
+          <TabIcon {...tab} />
           {id === agentId && (
             <span
               className={styles.dot}

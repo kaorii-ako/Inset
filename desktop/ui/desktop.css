@@ -1,0 +1,26 @@
+html,
+body {
+  background: transparent;
+}
+
+nav > header,
+nav + div > header {
+  -webkit-app-region: drag;
+}
+
+nav > header :is(button, input, ul),
+nav + div > header :is(button, input, ul) {
+  -webkit-app-region: no-drag;
+}
+
+img {
+  -webkit-user-drag: none;
+}
+
+:is(nav, header, aside) {
+  user-select: none;
+}
+
+aside :is(h1, h2, p, dd, pre, ol) {
+  user-select: text;
+}

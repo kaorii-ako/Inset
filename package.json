@@ -6,8 +6,12 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "check": "tsc && node src/mock/world.test.ts && node src/shell/shell.test.ts",
-    "test:web": "tests/web/run.sh"
+    "check": "tsc && node src/mock/world.test.ts && node src/shell/shell.test.ts && node desktop/desktop.test.ts",
+    "test:web": "tests/web/run.sh",
+    "test:safety": "node agent/tests/safety.test.ts",
+    "eval": "node agent/tests/run.ts",
+    "build:desktop": "desktop/build.sh",
+    "test:desktop": "tests/desktop/both.sh"
   },
   "dependencies": {
     "@fontsource-variable/instrument-sans": "^5.3.1",
@@ -22,6 +26,8 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "playwright-core": "^1.66.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.5"

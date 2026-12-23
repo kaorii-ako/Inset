@@ -10,7 +10,7 @@ export type KnownSite = { title: string; url: string }
 
 type Option = { icon: LucideIcon; verb: string; text: string; intent?: Intent }
 
-export function optionsFor(input: string, sites: KnownSite[], agentBusy: boolean): Option[] {
+export function optionsFor(input: string, sites: KnownSite[], agentBusy: boolean, canAsk = true): Option[] {
   const text = input.trim()
   const typed = toUrl(text)
   const lower = text.toLowerCase()
@@ -18,7 +18,7 @@ export function optionsFor(input: string, sites: KnownSite[], agentBusy: boolean
     lower.length > 1 &&
     sites.find(({ title, url }) => title.toLowerCase().includes(lower) || shortUrl(url).includes(lower))
   const url = typed ?? (match ? match.url : undefined)
-  return [
+  const options: Option[] = [
     {
       icon: Globe,
       verb: 'Go to',
@@ -33,6 +33,7 @@ export function optionsFor(input: string, sites: KnownSite[], agentBusy: boolean
       intent: agentBusy ? undefined : { kind: 'ask', text },
     },
   ]
+  return canAsk ? options : options.slice(0, 2)
 }
 
 export function Suggestions({
@@ -78,12 +79,13 @@ type Props = {
   rest: string
   sites: KnownSite[]
   agentBusy: boolean
+  canAsk?: boolean
   onRun: (intent: Intent) => void
   autoFocus?: boolean
   inputRef?: RefObject<HTMLInputElement | null>
 }
 
-export function Omnibox({ variant, label, url, rest, sites, agentBusy, onRun, autoFocus, inputRef }: Props) {
+export function Omnibox({ variant, label, url, rest, sites, agentBusy, canAsk, onRun, autoFocus, inputRef }: Props) {
   const id = useId()
   const own = useRef<HTMLInputElement>(null)
   const input = inputRef ?? own
@@ -96,7 +98,7 @@ export function Omnibox({ variant, label, url, rest, sites, agentBusy, onRun, au
     if (focused) input.current?.select()
   }, [focused, input])
 
-  const options = open && draft?.trim() ? optionsFor(draft, sites, agentBusy) : []
+  const options = open && draft?.trim() ? optionsFor(draft, sites, agentBusy, canAsk) : []
   const shown = options.length > 0
 
   const run = (option: Option | undefined) => {

@@ -8,11 +8,12 @@ type Props = {
   recent: Recent[]
   sites: KnownSite[]
   agentBusy: boolean
+  canAsk?: boolean
   onRun: (intent: Intent) => void
   autoFocus?: boolean
 }
 
-export function NewTab({ recent, sites, agentBusy, onRun, autoFocus = true }: Props) {
+export function NewTab({ recent, sites, agentBusy, canAsk, onRun, autoFocus = true }: Props) {
   return (
     <div className={styles.screen}>
       <h1 className="sr-only">New tab</h1>
@@ -24,6 +25,7 @@ export function NewTab({ recent, sites, agentBusy, onRun, autoFocus = true }: Pr
           rest=""
           sites={sites}
           agentBusy={agentBusy}
+          canAsk={canAsk}
           onRun={onRun}
           autoFocus={autoFocus}
         />
