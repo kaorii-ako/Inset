@@ -42,7 +42,7 @@ export class Browser implements PermissionHost {
     this.settings = new Store<Settings>(
       data,
       'settings',
-      { theme: 'system', engine: 'duckduckgo', keepHistory: true, restoreTabs: true, permissions: [], agentOn: true, welcomed: false },
+      { theme: 'system', engine: 'duckduckgo', keepHistory: true, restoreTabs: true, permissions: [], agentOn: false, welcomed: false },
       isObject,
     )
     if (modelFile) this.settings.set({ ...this.settings.value, modelFile })

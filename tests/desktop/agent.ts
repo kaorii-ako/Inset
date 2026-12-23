@@ -43,6 +43,7 @@ export async function agentApp(number: number, model?: string): Promise<AgentApp
   })
   const send = (command: object) => ui.evaluate((value) => window.inset.send(value as never), command)
   await send({ type: 'finishWelcome' })
+  await send({ type: 'useAgent', on: true })
   for (const { key, value } of person) await send({ type: 'detail', key, value })
   await send({ type: 'startModel' })
   const state = () => ui.evaluate(() => (window as unknown as { latest: State }).latest)

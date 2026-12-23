@@ -132,8 +132,9 @@ export function Welcome({ model }: { model: ModelInfo }) {
       </p>
       <p>
         Inset doesn't include a model. If you have a .gguf file, choose it now. You can also skip this and use Inset as
-        a normal browser. The model setting stays in Settings.
+        a normal browser.
       </p>
+      <p>The agent is an experiment and doesn't finish every task. It stays off until you turn it on in Settings.</p>
       <p>Inset was tested with Qwen3.5 9B (Q4_K_M, 5.7 GB) on a graphics card with 8 GB of memory.</p>
       {model.problem && (
         <p role="alert" className={styles.problem}>
@@ -145,10 +146,7 @@ export function Welcome({ model }: { model: ModelInfo }) {
         {model.name ? (
           <Button
             variant="primary"
-            onClick={() => {
-              send({ type: 'startModel' })
-              send({ type: 'finishWelcome' })
-            }}
+            onClick={() => send({ type: 'finishWelcome' })}
           >
             Start browsing
           </Button>

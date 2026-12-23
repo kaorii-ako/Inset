@@ -70,7 +70,7 @@ export function Settings({ state }: { state: State }) {
       )}
 
       {agent.available && (
-        <Section title="Agent">
+        <Section title="Experimental">
           <label className={settings.row}>
             <span>
               Use the agent
