@@ -6,4 +6,4 @@ declare global {
   }
 }
 
-export const { send, onState, onSignal, history } = window.inset
+export const { send, onState, onSignal, history, bookmarks, sources } = window.inset

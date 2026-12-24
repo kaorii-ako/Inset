@@ -78,6 +78,10 @@ function listen(browser: Browser) {
   ipcMain.handle('history', (event, query: unknown) =>
     from(event) && typeof query === 'string' ? browser.history.search(query.slice(0, 200)) : [],
   )
+  ipcMain.handle('bookmarks', (event, query: unknown) =>
+    from(event) && typeof query === 'string' ? browser.bookmarks.search(query.slice(0, 200)) : [],
+  )
+  ipcMain.handle('sources', (event) => (from(event) ? browser.importer.sources() : []))
 }
 
 if (!app.requestSingleInstanceLock()) app.quit()
@@ -100,6 +104,10 @@ else {
   app.on('certificate-error', (event, _contents, _url, _error, _certificate, callback) => {
     event.preventDefault()
     callback(false)
+  })
+  app.on('login', (event, contents, { url }, auth, callback) => {
+    event.preventDefault()
+    if (!contents || !browser?.signIn(contents, url, auth, callback)) callback()
   })
   app.on('activate', () => {
     if (browser && !browser.windows.length) browser.openWindow()
@@ -128,6 +136,8 @@ else {
           ? join(process.resourcesPath, 'llama', 'llama-server')
           : join(folder, '../../vendor/llama/llama-server'),
       rate: agentRate,
+      lists: join(folder, 'blocker.bin'),
+      icon: packed ? join(process.resourcesPath, 'icon.png') : join(folder, '../../desktop/package/icon.png'),
       modelFile: test && process.env.INSET_TEST_MODEL,
     })
     listen(browser)

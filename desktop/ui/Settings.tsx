@@ -5,6 +5,7 @@ import settings from '../../src/screens/Settings.module.css'
 import type { Detail, Engine, State, Theme, UpdateInfo } from '../shared.ts'
 import styles from './App.module.css'
 import { send } from './bridge.ts'
+import { EverydaySettings } from './Everyday.tsx'
 import { size } from './Pages.tsx'
 
 const themes: [Theme, string][] = [
@@ -155,6 +156,8 @@ export function Settings({ state }: { state: State }) {
           onClear={() => send({ type: 'clearData' })}
         />
       </Section>
+
+      <EverydaySettings state={state} />
 
       <Section title="Updates">
         <dl>

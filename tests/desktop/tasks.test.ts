@@ -1,12 +1,12 @@
 import { judge, runAll, type Run } from '../../agent/tests/evaluate.ts'
 import { startSites } from '../../agent/tests/sites.ts'
-import { development, heldOut, type Task } from '../../agent/tests/tasks.ts'
+import { sets, type Task } from '../../agent/tests/tasks.ts'
 import { agentApp, play } from './agent.ts'
 import { display, forget } from './lib.ts'
 
 const [set = 'development', times = '3', only] = process.argv.slice(2)
 if (!process.env.MODEL) throw new Error('Set MODEL to a .gguf file')
-const tasks = (set === 'held-out' ? heldOut : development).filter((task) => !only || only.split(',').includes(task.id))
+const tasks = sets[set]!.filter((task) => !only || only.split(',').includes(task.id))
 const app = await agentApp(await display(), process.env.MODEL)
 
 async function run(task: Task): Promise<Run> {

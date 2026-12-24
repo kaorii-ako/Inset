@@ -1,15 +1,15 @@
 export type Key = { key: string; code: string; control: boolean; meta: boolean; alt: boolean; shift: boolean }
 export type KeyCommand =
-  | 'newTab' | 'closeTab' | 'focusAddress' | 'find' | 'reload' | 'reopenTab' | 'newWindow' | 'nextTab' | 'previousTab'
+  | 'newTab' | 'closeTab' | 'focusAddress' | 'find' | 'reload' | 'reopenTab' | 'newWindow' | 'newPrivateWindow' | 'bookmark' | 'bookmarkBar' | 'bookmarks' | 'nextTab' | 'previousTab'
   | 'back' | 'forward' | 'zoomIn' | 'zoomOut' | 'zoomReset' | 'fullScreen' | 'toggleAgent' | 'toggleSidebar'
   | 'history' | 'downloads' | 'devTools' | 'quit' | `tab${number}`
 
 const main: Record<string, KeyCommand> = {
   KeyT: 'newTab', KeyW: 'closeTab', KeyL: 'focusAddress', KeyF: 'find', KeyR: 'reload', KeyN: 'newWindow',
-  KeyH: 'history', KeyJ: 'downloads', KeyQ: 'quit',
+  KeyH: 'history', KeyJ: 'downloads', KeyD: 'bookmark', KeyQ: 'quit',
   Equal: 'zoomIn', NumpadAdd: 'zoomIn', Minus: 'zoomOut', NumpadSubtract: 'zoomOut', Digit0: 'zoomReset', Numpad0: 'zoomReset',
 }
-const mainShift: Record<string, KeyCommand> = { KeyT: 'reopenTab', KeyR: 'reload', KeyI: 'devTools', Equal: 'zoomIn' }
+const mainShift: Record<string, KeyCommand> = { KeyT: 'reopenTab', KeyN: 'newPrivateWindow', KeyB: 'bookmarkBar', KeyO: 'bookmarks', KeyR: 'reload', KeyI: 'devTools', Equal: 'zoomIn' }
 
 export function keyCommand({ code, control, meta, alt, shift }: Key, mac: boolean): KeyCommand | undefined {
   const primary = mac ? meta && !control : control && !meta

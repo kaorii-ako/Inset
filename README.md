@@ -1,6 +1,6 @@
 # Inset
 
-A web browser for Linux with tabs, groups, pinned sites, history, downloads, find in page and session restore. It also has an experimental agent that can do small web tasks with a model running on your own computer.
+A web browser for Linux with tabs, groups, pinned sites, bookmarks, private windows, ad and tracker blocking, saved passwords, history, downloads, find in page and session restore. It imports bookmarks and history from Chrome, Firefox and Zen. It also has an experimental agent that can do small web tasks with a model running on your own computer.
 
 ## The agent
 
@@ -24,7 +24,7 @@ You need Node 22 and an x64 Linux computer.
     npm ci
     npm run package:linux
 
-This makes `release/Inset-0.2.0-x64.AppImage`. Make the file executable and open it. Inset needs unprivileged user namespaces for its sandbox and will not run without it.
+This makes `release/Inset-0.3.0-x64.AppImage`. Make the file executable and open it. Inset needs unprivileged user namespaces for its sandbox and will not run without it.
 
 The first launch explains what a model is for. You can skip it and use Inset as a normal browser.
 
@@ -36,9 +36,10 @@ Automatic updates start working once the public release page exists.
 
 ## What is not here
 
-- Saved passwords, sync, extensions, HTTP basic sign-in and protected video such as Netflix.
+- Sync, extensions and protected video such as Netflix.
+- Offers to save a password by itself. You save it with the key button before you sign in.
 - A tested macOS version. There is a build workflow, but nobody has run its result.
-- Some sites may refuse Inset. Reddit did when we tested.
+- Some sites may refuse Inset or ask you to prove you are human. The list from our last test is in [DECISIONS.md](DECISIONS.md).
 
 ## Tests
 

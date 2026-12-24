@@ -1,6 +1,12 @@
-import { app, nativeTheme, safeStorage, shell, type Session, type WebContents } from 'electron'
+import { app, clipboard, nativeTheme, safeStorage, shell, type AuthInfo, type Session, type WebContents } from 'electron'
+import { Blocker, siteName } from './blocker.ts'
+import { Bookmarks } from './bookmarks.ts'
 import { AgentRunner } from './agent.ts'
+import { canBeDefault, isDefault, makeDefault } from './default.ts'
 import { History } from './history.ts'
+import { Importer } from './import.ts'
+import { Passwords } from './passwords.ts'
+import { Recovery } from './recovery.ts'
 import { Downloads, webSession, type PermissionHost } from './session.ts'
 import type { AgentInfo, Command, Detail, Engine, ModelInfo, Settings, Visit } from './shared.ts'
 import { isObject, Store } from './store.ts'
@@ -23,7 +29,7 @@ const blankDetails: Detail[] = [
 ]
 const iconLimit = 100_000
 
-export type Paths = { data: string; server: string; rate: string; modelFile?: string }
+export type Paths = { data: string; server: string; rate: string; lists: string; icon: string; modelFile?: string }
 
 export class Browser implements PermissionHost {
   readonly web: Session
@@ -32,7 +38,17 @@ export class Browser implements PermissionHost {
   readonly downloads: Downloads
   readonly agent: AgentRunner
   readonly updater: Updater
+  readonly bookmarks: Bookmarks
+  readonly passwords: Passwords
+  readonly blocker: Blocker
+  readonly importer: Importer
+  readonly recovery: Recovery
   notice = true
+  crashed = false
+  isDefault = false
+  imported?: string
+  #icon: string
+  #blockedSoon?: NodeJS.Timeout
   readonly windows: Window[] = []
   #sessionStore: Store<SavedWindow[]>
   #detailStore: Store<{ sealed?: string; plain?: Detail[] }>
@@ -40,12 +56,13 @@ export class Browser implements PermissionHost {
   #agentSession: Session
   #icons = new Map<string, string>()
   #quitting = false
+  #lost: SavedWindow[] = []
 
-  constructor({ data, server, rate, modelFile }: Paths) {
+  constructor({ data, server, rate, modelFile, lists, icon }: Paths) {
     this.settings = new Store<Settings>(
       data,
       'settings',
-      { theme: 'system', engine: 'duckduckgo', keepHistory: true, restoreTabs: true, checkUpdates: true, permissions: [], agentOn: false, welcomed: false },
+      { theme: 'system', engine: 'duckduckgo', keepHistory: true, restoreTabs: true, checkUpdates: true, bookmarkBar: false, blockAds: true, unblocked: [], savePasswords: false, permissions: [], agentOn: false, welcomed: false },
       isObject,
     )
     if (modelFile) this.settings.set({ ...this.settings.value, modelFile })
@@ -59,6 +76,13 @@ export class Browser implements PermissionHost {
     this.#agentSession = webSession('persist:agent', { granted: () => false, ask: async () => false })
     this.downloads = new Downloads(() => this.changed())
     this.downloads.watch(this.web)
+    this.#icon = icon
+    this.recovery = new Recovery(data)
+    this.bookmarks = new Bookmarks(new Store(data, 'bookmarks', [], Array.isArray))
+    this.passwords = new Passwords(new Store(data, 'passwords', {}, isObject))
+    this.importer = new Importer(this.bookmarks, this.history)
+    this.blocker = new Blocker(lists, (site) => !this.settings.value.blockAds || this.settings.value.unblocked.includes(site), (id) => this.#countBlocked(id))
+    this.blocker.watch(this.web)
     this.updater = new Updater(() => this.changed())
     this.agent = new AgentRunner(this.#agentSession, {
       server,
@@ -96,6 +120,23 @@ export class Browser implements PermissionHost {
     this.changed()
   }
 
+  #countBlocked(id: number) {
+    for (const window of this.windows) for (const tab of window.tabs) if (tab.view?.webContents.id === id) tab.blocked++
+    this.#blockedSoon ??= setTimeout(() => {
+      this.#blockedSoon = undefined
+      this.changed()
+    }, 300)
+  }
+
+  async #checkDefault() {
+    this.isDefault = await isDefault()
+    this.changed()
+  }
+
+  get canBeDefault() {
+    return canBeDefault
+  }
+
   changed() {
     for (const window of this.windows) window.changed()
   }
@@ -104,20 +145,35 @@ export class Browser implements PermissionHost {
     this.updater.schedule(this.settings.value.checkUpdates)
     const saved = this.settings.value.restoreTabs ? this.#sessionStore.value.filter((x) => isObject(x) && Array.isArray(x.tabs)) : []
     const pinned = this.#sessionStore.value.flatMap((x) => (Array.isArray(x?.tabs) ? x.tabs.filter((tab) => tab.pinned) : []))
-    if (saved.some((x) => x.tabs.length)) for (const window of saved) this.openWindow(window)
+    const crashes = this.recovery.start()
+    setTimeout(() => !this.#quitting && this.recovery.steady(), 60_000)
+    this.crashed = crashes > 0 && !saved.length && this.#sessionStore.value.some((x) => x?.tabs?.some((tab) => !tab.pinned))
+    this.#lost = this.crashed ? this.#sessionStore.value : []
+    if (saved.some((x) => x.tabs.length)) for (const window of saved) this.openWindow(window, crashes > 1)
     else this.openWindow({ ...this.#sessionStore.value[0], tabs: pinned })
+    if (canBeDefault) void this.#checkDefault()
     for (const url of urls) this.openUrl(url)
   }
 
-  openWindow(saved?: Partial<SavedWindow>): Window {
+  openWindow(saved?: Partial<SavedWindow>, careful = false): Window {
     const window = new Window(this, saved)
     this.windows.unshift(window)
-    if (!window.tabs.some((tab) => !tab.pinned)) window.openTab(newTabUrl)
+    if (careful || !window.tabs.some((tab) => !tab.pinned)) window.openTab(newTabUrl)
     return window
   }
 
+  openPrivateWindow() {
+    const window = new Window(this, undefined, true)
+    this.windows.unshift(window)
+    window.openTab(newTabUrl)
+  }
+
+  signIn(contents: WebContents, url: string, auth: AuthInfo, answer: (name?: string, password?: string) => void) {
+    return this.windows.some((window) => window.askSignIn(contents, url, auth, answer))
+  }
+
   openUrl(url: string) {
-    const [window = this.openWindow()] = this.windows
+    const window = this.windows.find((other) => !other.private) ?? this.openWindow()
     window.openTab(url)
     window.base.show()
   }
@@ -137,7 +193,7 @@ export class Browser implements PermissionHost {
     const busy =
       status === 'working' || status === 'waiting'
         ? 'The agent is working. Finish or stop its task first.'
-        : this.downloads.list.some(({ state }) => state === 'going')
+        : this.downloads.busy
           ? 'A download is still going. Let it finish or cancel it first.'
           : undefined
     if (busy) return this.updater.hold(busy)
@@ -145,8 +201,9 @@ export class Browser implements PermissionHost {
   }
 
   saveSession() {
-    if (this.#quitting || !this.windows.length) return
-    this.#sessionStore.set(this.windows.map((window) => window.save()))
+    const windows = this.windows.filter((window) => !window.private)
+    if (this.#quitting || !windows.length) return
+    this.#sessionStore.set(windows.map((window) => window.save()))
   }
 
   async quit() {
@@ -154,6 +211,9 @@ export class Browser implements PermissionHost {
     this.#quitting = true
     for (const store of [this.settings, this.#sessionStore, this.#detailStore]) store.flush()
     this.history.flush()
+    this.bookmarks.flush()
+    this.passwords.flush()
+    this.recovery.end()
     this.updater.stop()
     await this.agent.stopModel()
   }
@@ -166,12 +226,18 @@ export class Browser implements PermissionHost {
     this.agent.tabClosed(tab)
   }
 
-  agentState(): { agent: AgentInfo; model: ModelInfo } {
-    return { agent: this.agent.info, model: this.agent.model }
+  agentState(isPrivate: boolean): { agent: AgentInfo; model: ModelInfo } {
+    return { agent: isPrivate ? { ...this.agent.info, available: false } : this.agent.info, model: this.agent.model }
   }
 
   searchUrl(text: string) {
     return searches[this.settings.value.engine] + encodeURIComponent(text.trim())
+  }
+
+  allowSite(url: string, blocking: boolean) {
+    const site = siteName(url)
+    const others = this.settings.value.unblocked.filter((other) => other !== site)
+    this.#save({ unblocked: blocking || !site ? others : [...others, site] })
   }
 
   granted(site: string, permission: string) {
@@ -242,6 +308,42 @@ export class Browser implements PermissionHost {
         return this.#save({ keepHistory: command.on })
       case 'restoreTabs':
         return this.#save({ restoreTabs: command.on })
+      case 'editBookmark':
+        this.bookmarks.edit(command.id, command.title, command.folder)
+        return this.changed()
+      case 'removeBookmark':
+        this.bookmarks.remove(command.id)
+        return this.changed()
+      case 'bookmarkBar':
+        return this.#save({ bookmarkBar: command.on })
+      case 'blockAds':
+        return this.#save({ blockAds: command.on })
+      case 'savePasswords':
+        return this.#save({ savePasswords: command.on && this.passwords.safe })
+      case 'removePassword':
+        this.passwords.remove(command.id)
+        return this.changed()
+      case 'copyPassword': {
+        const secret = this.passwords.secret(command.id)
+        if (!secret) return
+        clipboard.writeText(secret)
+        return void setTimeout(async () => (await clipboard.readText()) === secret && clipboard.clear(), 30_000)
+      }
+      case 'makeDefault':
+        return void makeDefault(this.#icon).then((done) => {
+          this.isDefault = done
+          this.changed()
+        }, console.error)
+      case 'importFrom':
+        this.imported = this.importer.run(command.id)
+        return this.changed()
+      case 'restoreSession': {
+        const lost = this.#lost
+        this.#lost = []
+        this.crashed = false
+        for (const saved of lost) if (saved.tabs.length) this.openWindow(saved)
+        return this.changed()
+      }
       case 'checkUpdates':
         this.updater.schedule(command.on)
         return this.#save({ checkUpdates: command.on })

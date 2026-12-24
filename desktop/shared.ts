@@ -40,6 +40,23 @@ const shapes = {
   restoreTabs: { on: 'boolean' },
   sidebar: { collapsed: 'boolean' },
   agentPane: { open: 'boolean', width: 'number' },
+  newPrivateWindow: {},
+  toggleBookmark: {},
+  editBookmark: { id: 'number', title: 'string', folder: 'string' },
+  removeBookmark: { id: 'number' },
+  bookmarkBar: { on: 'boolean' },
+  folderMenu: { folder: 'string' },
+  blockAds: { on: 'boolean' },
+  blockHere: { on: 'boolean' },
+  passwordMenu: {},
+  savePasswords: { on: 'boolean' },
+  removePassword: { id: 'number' },
+  copyPassword: { id: 'number' },
+  signIn: { id: 'number', name: 'string', password: 'string' },
+  refuseSignIn: { id: 'number' },
+  makeDefault: {},
+  importFrom: { id: 'string' },
+  restoreSession: {},
   checkUpdates: { on: 'boolean' },
   checkNow: {},
   restartToUpdate: {},
@@ -91,11 +108,16 @@ export type TabInfo = {
   pinned: boolean
   group?: string
   loading: boolean
+  blocked: number
   canGoBack: boolean
   canGoForward: boolean
   error?: PageError
 }
 
+export type Bookmark = { id: number; url: string; title: string; folder: string }
+export type Login = { id: number; site: string; name: string }
+export type SignIn = { id: number; site: string; realm: string; secure: boolean; proxy: boolean }
+export type Source = { id: string; name: string }
 export type Visit = { url: string; title: string; at: number }
 export type Download = { id: number; name: string; site: string; received: number; total: number; state: 'going' | 'done' | 'cancelled' | 'failed' }
 export type Asking = { id: number; site: string; permission: string }
@@ -159,6 +181,10 @@ export type Settings = {
   keepHistory: boolean
   restoreTabs: boolean
   checkUpdates: boolean
+  bookmarkBar: boolean
+  blockAds: boolean
+  unblocked: string[]
+  savePasswords: boolean
   permissions: string[]
   agentOn: boolean
   welcomed: boolean
@@ -185,13 +211,29 @@ export type State = {
   model: ModelInfo
   update: UpdateInfo
   notice: boolean
+  private: boolean
+  bookmarked: boolean
+  bookmarks: number
+  bar: Bookmark[]
+  folders: string[]
+  blocksHere: boolean
+  logins: number
+  passwords: Login[]
+  passwordsSafe: boolean
+  signIn?: SignIn
+  crashed: boolean
+  canBeDefault: boolean
+  isDefault: boolean
+  imported?: string
 }
 
-export type Signal = 'focusAddress' | 'find' | 'newGroup' | 'focusCard'
+export type Signal = 'focusAddress' | 'find' | 'newGroup' | 'focusCard' | 'told'
 
 export type Bridge = {
   send(command: Command): void
   onState(listener: (state: State) => void): void
   onSignal(listener: (signal: Signal, detail?: string) => void): void
   history(query: string): Promise<Visit[]>
+  bookmarks(query: string): Promise<Bookmark[]>
+  sources(): Promise<Source[]>
 }

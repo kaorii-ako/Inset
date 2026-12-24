@@ -1,7 +1,7 @@
 {
   "name": "inset-browser",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "main": "out/desktop/main.js",
   "desktopName": "inset-browser.desktop",
@@ -10,12 +10,12 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "check": "tsc && node src/mock/world.test.ts && node src/shell/shell.test.ts && node desktop/desktop.test.ts && node desktop/release.test.ts",
+    "check": "tsc && node src/mock/world.test.ts && node src/shell/shell.test.ts && node desktop/desktop.test.ts && node desktop/release.test.ts && node desktop/import.test.ts",
     "test:web": "tests/web/run.sh",
     "test:safety": "node agent/tests/safety.test.ts",
     "eval": "node agent/tests/run.ts",
     "build:desktop": "desktop/build.sh",
-    "test:desktop": "tests/desktop/both.sh",
+    "test:desktop": "tests/desktop/both.sh && tests/desktop/run.sh everyday",
     "test:update": "tests/desktop/update.sh",
     "test:agent": "tests/desktop/run.sh control && LIMIT=400 tests/desktop/run.sh safety",
     "release": "node scripts/release.mjs",
@@ -25,6 +25,7 @@
     "@fontsource-variable/instrument-sans": "^5.3.1",
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@fontsource/ibm-plex-sans-thai": "^5.3.1",
+    "@ghostery/adblocker": "^2.20.3",
     "lucide-react": "^1.96.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

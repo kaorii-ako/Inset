@@ -262,7 +262,8 @@ await check('settings change the theme', async () => {
   await until('dark', async () => (await inset.ui.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches)))
   await wait(300)
   inset.shot('settings-dark')
-  assert.ok(!/password/i.test(await inset.ui.locator('main').innerText()))
+  assert.equal(await inset.ui.getByRole('checkbox', { name: /Save passwords/ }).isChecked(), false)
+  assert.equal(await inset.ui.getByRole('button', { name: /password for/ }).count(), 0)
   await inset.ui.getByRole('radio', { name: 'Light' }).click()
 })
 

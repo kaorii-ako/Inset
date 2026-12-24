@@ -24,4 +24,8 @@ That is the whole list. GitHub sees your IP address and the browser name when In
 
 - History, open tabs, settings and saved site permissions are plain files in Inset's own folder, readable only by your user account. You can turn off history and reopening tabs in Settings, and clear data there.
 - The details you give the agent are encrypted with your system keyring when there is one. Without a keyring they are stored as plain text in the same folder.
-- Inset does not save passwords.
+- Bookmarks are a plain file in the same folder.
+- Saved passwords are off until you turn them on. They are encrypted with your system keyring, and Inset refuses to save them without one. A copied password is cleared from the clipboard after 30 seconds if it is still there. The agent has no access to them.
+- Importing reads temporary copies of another browser's bookmarks and history files and deletes the copies. It never opens password or cookie files.
+- Private windows keep cookies, site data, cache and permissions in memory and add nothing to history. Files you download and bookmarks you add there stay.
+- Ad and tracker lists come with each version of Inset. Blocking makes no requests of its own.

@@ -74,9 +74,17 @@ export function UpdateNotice({ update, notice }: Pick<State, 'update' | 'notice'
   )
 }
 
-export function Prompts({ asking, popup }: Pick<State, 'asking' | 'popup'>) {
+export function Prompts({ asking, popup, crashed }: Pick<State, 'asking' | 'popup' | 'crashed'>) {
   return (
     <>
+      {crashed && (
+        <div className={styles.bar} role="status">
+          <p>Inset closed unexpectedly last time.</p>
+          <Button size="small" onClick={() => send({ type: 'restoreSession' })}>
+            Reopen my tabs
+          </Button>
+        </div>
+      )}
       {asking && (
         <div className={styles.bar} role="alert">
           <p>

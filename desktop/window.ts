@@ -1,10 +1,12 @@
-import { app, BaseWindow, clipboard, dialog, Menu, WebContentsView, type Input, type NavigationEntry, type WebContents } from 'electron'
+import { app, BaseWindow, clipboard, dialog, Menu, WebContentsView, type AuthInfo, type Input, type NavigationEntry, type Session, type WebContents } from 'electron'
 import { join } from 'node:path'
 import { isInternal, newTabUrl, toUrl } from '../src/shell/url.ts'
 import type { Browser } from './browser.ts'
 import { keyCommand, type KeyCommand } from './keys.ts'
-import { webPreferences } from './session.ts'
-import type { Asking, Command, PageError, Signal, State, TabInfo } from './shared.ts'
+import { siteName } from './blocker.ts'
+import { loginSite } from './passwords.ts'
+import { pagePreferences, webPreferences, webSession } from './session.ts'
+import type { Asking, SignIn, Command, PageError, Signal, State, TabInfo } from './shared.ts'
 
 const mac = process.platform === 'darwin'
 const uiUrl = 'inset-ui://app/index.html'
@@ -25,10 +27,12 @@ export type Tab = Omit<TabInfo, 'canGoBack' | 'canGoForward'> & {
   view?: WebContentsView
   saved?: { entries: NavigationEntry[]; index: number }
   usedAt: number
+  going?: string
   agent: boolean
 }
 
 let nextTab = 1
+let nextPrivate = 1
 
 const errorKinds: [PageError['kind'], RegExp][] = [
   ['blocked', /BLOCKED_BY_CLIENT/],
@@ -51,14 +55,21 @@ export class Window {
   #closed: SavedTab[] = []
   #found?: { at: number; of: number }
   #asking: (Asking & { tabId: string; answer: (yes: boolean) => void })[] = []
+  #signIns: (SignIn & { tabId: string; answer: (name?: string, password?: string) => void })[] = []
   #popup?: { url: string; tabId: string }
   #push?: NodeJS.Immediate
   #sidebarCollapsed: boolean
   agentOpen = false
   #agentWidth: number
 
-  constructor(browser: Browser, saved?: Partial<SavedWindow>) {
+  readonly private: boolean
+  readonly web: Session
+  #grants = new Set<string>()
+
+  constructor(browser: Browser, saved?: Partial<SavedWindow>, isPrivate = false) {
     this.#browser = browser
+    this.private = isPrivate
+    this.web = isPrivate ? this.#privateSession() : browser.web
     this.#sidebarCollapsed = saved?.sidebarCollapsed ?? false
     this.#agentWidth = saved?.agentWidth ?? 380
     this.base = new BaseWindow({
@@ -90,6 +101,7 @@ export class Window {
       browser.windowClosed(this, tabs)
       for (const tab of tabs) if (tab.view && !tab.view.webContents.isDestroyed()) tab.view.webContents.close()
       if (!this.ui.webContents.isDestroyed()) this.ui.webContents.close()
+      if (this.private) void Promise.all([this.web.clearStorageData(), this.web.clearCache(), this.web.clearAuthCache()]).catch(() => {})
     })
     for (const tab of saved?.tabs ?? []) this.#restore(tab)
     this.activeId = this.tabs[saved?.active ?? 0]?.id
@@ -99,6 +111,38 @@ export class Window {
 
   get active() {
     return this.tabs.find((tab) => tab.id === this.activeId)
+  }
+
+  #privateSession(): Session {
+    const web = webSession(`private-${nextPrivate++}`, {
+      granted: (site, permission) => this.#grants.has(`${site} ${permission}`),
+      ask: (contents, site, permission) => this.ask(contents, site, permission),
+    })
+    this.#browser.downloads.watch(web)
+    this.#browser.blocker.watch(web)
+    return web
+  }
+
+  askSignIn(contents: WebContents, url: string, { host, port, realm, isProxy }: AuthInfo, answer: (name?: string, password?: string) => void) {
+    const tab = this.tabs.find((other) => other.view?.webContents === contents)
+    const origin = (address = '') => (URL.canParse(address) ? new URL(address).origin : '')
+    if (!tab || tab.agent || (!isProxy && origin(url) !== origin(tab.going ?? tab.url))) return false
+    const id = Math.floor(Math.random() * 1e9)
+    this.#signIns.push({
+      id,
+      site: isProxy ? `${host}:${port}` : new URL(url).host,
+      realm: realm.slice(0, 100),
+      secure: url.startsWith('https:') && !isProxy,
+      proxy: isProxy,
+      tabId: tab.id,
+      answer: (name, password) => {
+        this.#signIns = this.#signIns.filter((other) => other.id !== id)
+        answer(name, password)
+        this.changed()
+      },
+    })
+    this.changed()
+    return true
   }
 
   #guardUi() {
@@ -146,8 +190,8 @@ export class Window {
     const active = this.active
     const { settings, history, downloads } = this.#browser
     return {
-      ...this.#browser.agentState(),
-      tabs: this.tabs.map(({ view, saved, usedAt, agent, ...tab }) => {
+      ...this.#browser.agentState(this.private),
+      tabs: this.tabs.map(({ view, saved, usedAt, going, agent, ...tab }) => {
         const contents = view?.webContents
         return {
           ...tab,
@@ -171,6 +215,30 @@ export class Window {
       details: this.#browser.details,
       update: this.#browser.updater.info,
       notice: this.#browser.notice,
+      private: this.private,
+      ...this.#extras(),
+    }
+  }
+
+  #extras() {
+    const { active } = this
+    const { bookmarks, passwords, settings, crashed, canBeDefault, isDefault, imported } = this.#browser
+    const [signIn] = this.#signIns.filter((other) => other.tabId === active?.id)
+    const page = active && !active.agent ? active.url : ''
+    return {
+      bookmarked: bookmarks.has(page),
+      bookmarks: bookmarks.all.length,
+      bar: settings.value.bookmarkBar ? bookmarks.all.filter(({ folder }) => !folder).slice(0, 30) : [],
+      folders: bookmarks.folders,
+      blocksHere: settings.value.blockAds && !settings.value.unblocked.includes(siteName(page)),
+      logins: settings.value.savePasswords ? passwords.for(page).length : 0,
+      passwords: passwords.list,
+      passwordsSafe: passwords.safe && !passwords.locked,
+      signIn: signIn && { id: signIn.id, site: signIn.site, realm: signIn.realm, secure: signIn.secure, proxy: signIn.proxy },
+      crashed,
+      canBeDefault,
+      isDefault,
+      imported,
     }
   }
 
@@ -196,7 +264,7 @@ export class Window {
 
   #restore({ url, title, image, pinned = false, group, entries, at }: SavedTab, position = this.tabs.length): Tab {
     const saved = entries?.length ? { entries, index: Math.min(Math.max(at ?? 0, 0), entries.length - 1) } : undefined
-    const tab: Tab = { id: `tab-${nextTab++}`, url, title, image, pinned, group, saved, loading: false, usedAt: 0, agent: false }
+    const tab: Tab = { id: `tab-${nextTab++}`, url, title, image, pinned, group, saved, loading: false, blocked: 0, usedAt: 0, agent: false }
     this.tabs.splice(position, 0, tab)
     return tab
   }
@@ -234,7 +302,7 @@ export class Window {
   }
 
   #load(tab: Tab) {
-    const view = this.#attach(tab, new WebContentsView({ webPreferences: { ...webPreferences, session: this.#browser.web } }))
+    const view = this.#attach(tab, new WebContentsView({ webPreferences: { ...pagePreferences, session: this.web } }))
     const { saved } = tab
     tab.saved = undefined
     if (saved) void view.webContents.navigationHistory.restore(saved).catch(() => view.webContents.loadURL(tab.url).catch(() => {}))
@@ -253,15 +321,18 @@ export class Window {
     }
     contents.on('page-title-updated', (_, title) => {
       update({ title })
-      if (!tab.agent) this.#browser.history.rename(tab.url, title)
+      if (!tab.agent && !this.private) this.#browser.history.rename(tab.url, title)
     })
     contents.on('page-favicon-updated', async (_, [icon]) => {
       update({ image: icon && (await this.#browser.favicon(contents.session, icon)) })
     })
     contents.on('did-start-loading', () => update({ loading: true }))
     contents.on('did-stop-loading', () => update({ loading: false }))
-    contents.on('did-start-navigation', ({ isMainFrame, isSameDocument }) => {
+    contents.on('did-start-navigation', ({ isMainFrame, isSameDocument, url }) => {
       if (!isMainFrame || isSameDocument) return
+      tab.going = url
+      tab.blocked = 0
+      this.#signIns.filter((ask) => ask.tabId === tab.id).forEach((ask) => ask.answer())
       if (tab.error) {
         update({ error: undefined })
         this.layout()
@@ -270,7 +341,7 @@ export class Window {
     })
     contents.on('did-navigate', (_, url) => {
       update({ url, title: contents.getTitle() || url, image: undefined })
-      if (!tab.agent) this.#browser.history.visit(url, contents.getTitle())
+      if (!tab.agent && !this.private) this.#browser.history.visit(url, contents.getTitle())
     })
     contents.on('did-navigate-in-page', (_, url, isMainFrame) => {
       if (isMainFrame) update({ url })
@@ -386,6 +457,7 @@ export class Window {
       if (!tab.view.webContents.isDestroyed()) tab.view.webContents.close()
     }
     this.#asking.filter((ask) => ask.tabId === tab.id).forEach((ask) => ask.answer(false))
+    this.#signIns.filter((ask) => ask.tabId === tab.id).forEach((ask) => ask.answer())
     this.#browser.tabClosed(tab)
     if (this.activeId === tab.id) {
       this.activeId = undefined
@@ -518,6 +590,12 @@ export class Window {
         return this.reopenTab()
       case 'newWindow':
         return void this.#browser.openWindow()
+      case 'newPrivateWindow':
+        return this.#browser.openPrivateWindow()
+      case 'bookmark':
+        return this.#toggleBookmark()
+      case 'bookmarkBar':
+        return this.#browser.handle({ type: 'bookmarkBar', on: !this.#browser.settings.value.bookmarkBar }, this)
       case 'nextTab':
         return this.#cycle(1)
       case 'previousTab':
@@ -541,6 +619,7 @@ export class Window {
         this.#sidebarCollapsed = !this.#sidebarCollapsed
         return this.changed()
       case 'history':
+      case 'bookmarks':
       case 'downloads':
         return this.openPage(command)
       case 'devTools':
@@ -565,6 +644,7 @@ export class Window {
       case 'reload':
       case 'reopenTab':
       case 'newWindow':
+      case 'newPrivateWindow':
       case 'quit':
         return this.key(command.type)
       case 'closeTab':
@@ -572,11 +652,27 @@ export class Window {
       case 'activate':
         return this.activate(command.id)
       case 'openPage':
-        return /^(new-tab|settings|history|downloads)$/.test(command.page) ? this.openPage(command.page) : undefined
+        return /^(new-tab|settings|history|bookmarks|downloads)$/.test(command.page) ? this.openPage(command.page) : undefined
       case 'go': {
         const url = toUrl(command.url)
         return url ? this.go(url) : undefined
       }
+      case 'toggleBookmark':
+        return this.#toggleBookmark()
+      case 'folderMenu':
+        return this.#folderMenu(command.folder)
+      case 'passwordMenu':
+        return this.#passwordMenu()
+      case 'blockHere':
+        if (!active || isInternal(active.url)) return
+        browser.allowSite(active.url, command.on)
+        return this.#reload()
+      case 'signIn':
+        return this.#signIns.find((ask) => ask.id === command.id)?.answer(command.name, command.password)
+      case 'refuseSignIn':
+        return this.#signIns.find((ask) => ask.id === command.id)?.answer()
+      case 'startTask':
+        return this.private ? undefined : browser.handle(command, this)
       case 'search':
         return this.go(browser.searchUrl(command.text))
       case 'stopLoading':
@@ -617,7 +713,10 @@ export class Window {
         return this.#zoom(command.by)
       case 'permission': {
         const ask = this.#asking.find((other) => other.id === command.id)
-        if (ask && command.allow && ask.permission !== 'openExternal') browser.grant(ask.site, ask.permission)
+        if (ask && command.allow && ask.permission !== 'openExternal') {
+          if (this.private) this.#grants.add(`${ask.site} ${ask.permission}`)
+          else browser.grant(ask.site, ask.permission)
+        }
         return ask?.answer(command.allow)
       }
       case 'dismissPopup': {
@@ -636,6 +735,47 @@ export class Window {
       default:
         return browser.handle(command, this)
     }
+  }
+
+  #toggleBookmark() {
+    const { active } = this
+    if (!active || active.agent || isInternal(active.url)) return
+    this.#browser.bookmarks.toggle(active.url, active.title)
+    this.#browser.changed()
+  }
+
+  #folderMenu(folder: string) {
+    const entries = this.#browser.bookmarks.all.filter((bookmark) => bookmark.folder === folder).slice(0, 100)
+    if (!entries.length) return
+    Menu.buildFromTemplate(
+      entries.map(({ title, url }) => ({ label: (title.length > 60 ? `${title.slice(0, 59)}…` : title).replaceAll('&', '&&'), click: () => this.go(url) })),
+    ).popup()
+  }
+
+  #passwordMenu() {
+    const { active } = this
+    const { passwords } = this.#browser
+    const contents = active?.view?.webContents
+    if (!active || active.agent || active.error || !contents || !this.#browser.settings.value.savePasswords) return
+    const site = loginSite(contents.getURL())
+    const report = (done: Promise<boolean>, good: string, bad: string) =>
+      void done.catch(() => false).then((yes) => {
+        this.#browser.changed()
+        this.signal('told', yes ? good : bad)
+      })
+    Menu.buildFromTemplate([
+      ...passwords.for(contents.getURL()).map(({ id, name }) => ({
+        label: `Fill in ${name || 'the saved password'}`.replaceAll('&', '&&'),
+        click: () => report(passwords.fill(contents, id), 'Filled in.', 'There is nothing to fill in on this page.'),
+      })),
+      {
+        label: 'Save what is typed on this page',
+        enabled: !!site && passwords.safe && !this.private,
+        click: () => report(passwords.save(contents), 'Password saved.', 'Type your password on the page first, then save it before you sign in.'),
+      },
+      { type: 'separator' },
+      { label: 'Saved passwords', click: () => this.openPage('settings') },
+    ]).popup()
   }
 
   #setGroup(id: string, group: string) {
@@ -740,10 +880,13 @@ export class Window {
     Menu.buildFromTemplate([
       item('New tab', 'T', 'newTab'),
       item('New window', 'N', 'newWindow'),
+      item('New private window', 'Shift+N', 'newPrivateWindow'),
       item('Reopen closed tab', 'Shift+T', 'reopenTab', this.#closed.length > 0),
       { type: 'separator' },
       item('History', 'H', 'history'),
+      item('Bookmarks', 'Shift+O', 'bookmarks'),
       item('Downloads', 'J', 'downloads'),
+      { ...item('Show bookmarks bar', 'Shift+B', 'bookmarkBar'), type: 'checkbox', checked: this.#browser.settings.value.bookmarkBar },
       { type: 'separator' },
       item('Find in page', 'F', 'find', page),
       { label: 'Print…', enabled: page, click: () => this.active?.view?.webContents.print() },

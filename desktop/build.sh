@@ -8,3 +8,4 @@ for part in main preload ui; do
   pids+=($!)
 done
 for pid in "${pids[@]}"; do wait "$pid"; done
+node scripts/build-lists.mjs

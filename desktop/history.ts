@@ -19,6 +19,14 @@ export class History {
     this.#store.set((last?.url === url ? [entry, ...rest] : [entry, ...this.#store.value]).slice(0, most))
   }
 
+  add(visits: Visit[]): number {
+    if (!this.keep) return 0
+    const known = new Set(this.#store.value.map(({ url, at }) => `${at} ${url}`))
+    const fresh = visits.filter(({ url, at }) => /^https?:/.test(url) && !known.has(`${at} ${url}`))
+    this.#store.set([...this.#store.value, ...fresh].sort((a, b) => b.at - a.at).slice(0, most))
+    return fresh.length
+  }
+
   rename(url: string, title: string) {
     const index = this.#store.value.findIndex((visit) => visit.url === url)
     if (index < 0 || !this.keep) return

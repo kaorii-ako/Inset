@@ -32,6 +32,8 @@ linux:
       StartupWMClass: inset-browser
       Keywords: browser;web;internet;
   extraResources: &llama
+    - from: desktop/package/icon.png
+      to: icon.png
     - from: vendor/llama
       to: llama
       filter:

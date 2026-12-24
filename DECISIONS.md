@@ -35,7 +35,7 @@
 
 - DuckDuckGo is the default search. Certificate errors cannot be bypassed, and https never falls back to http. Bare `localhost` opens with http.
 - The user agent leaves out the Electron name.
-- Not supported: sign-in prompts from HTTP basic auth, and DRM video.
+- Not supported: DRM video.
 - A page with unsaved work asks "Leave this page?" with Stay as the default. Electron otherwise refuses to leave without saying anything.
 - Spell checking is off in every session, because it downloads a dictionary from Google.
 - The packaged app starts through a small launcher that gives it a private cache folder. With the shared font cache on this computer, Thai, Hindi and emoji showed as empty boxes, and the setting has to be in place before the program starts.
@@ -66,3 +66,23 @@
 - The warning uses the age of the build. Electron ships security fixes every few weeks, so a build older than 30 days is almost certainly missing some.
 - Electron's own relaunch does not work from an AppImage. A small detached shell waits for the old copy to exit and starts the new one.
 - `npm run release` prepares a draft folder and never uploads. `scripts/check-versions.mjs` runs weekly on GitHub and fails when Electron has a newer release in the same line or llama.cpp is 30 days behind. GitHub emails the owner about failed runs.
+
+## Everyday browser
+
+- Blocking uses `@ghostery/adblocker` with network rules only. Rules that hide page elements are left out, because they would need Inset code inside every page. Empty ad spaces can therefore stay visible.
+- The lists are pinned to one commit with SHA-256 checksums in `scripts/lists.json` and built into the app, so they are as old as the release. Update the commit and checksums for each release.
+- The agent's tab is not filtered. Its own request gate decides there.
+- Passwords are saved only when you press the key button and choose to. Inset does not watch sign-in forms, so it cannot offer by itself. Filling works in the top page only, never in frames, and only on https or this computer.
+- An older test said Settings must not mention passwords, because Inset had none. It now checks that saving is off and that no login is listed.
+- The keyring check refuses Chromium's `basic_text` fallback, which is not encryption.
+- A sign-in prompt from a site shows only when it belongs to the page itself. Images or frames from other sites cannot open one.
+- Inset notices a crash by a file that is removed on a normal exit. After two crashes in a row it opens a new tab first and leaves the old tabs unloaded.
+- "Make default" writes `inset-browser.desktop` in your own applications folder, because an AppImage has none, and then calls `xdg-settings`. If you move the AppImage, press it again.
+
+### Public sites, 24 December 2026
+
+25 sites were opened from Thailand with blocking on, without signing in. 22 opened normally: Wikipedia (English and Thai), Google, YouTube, GitHub, BBC, Reddit, Amazon, X, Stack Overflow, OpenStreetMap, npm, Twitch, Spotify, Discord, Pantip, Sanook, Kapook, Shopee, Lazada, Wongnai and SET.
+
+- The New York Times and IMDb ask you to prove you are human first.
+- Thairath's welcome page stays empty with blocking on. It works after you press the shield.
+- Only first pages were checked. Inset does not disguise itself to get past a check.

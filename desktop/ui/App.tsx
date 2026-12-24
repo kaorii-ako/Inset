@@ -1,4 +1,4 @@
-import { Ellipsis, FileText, Globe, History as HistoryIcon, Download as DownloadIcon, MousePointerClick, Plus, Settings as SettingsIcon, type LucideIcon } from 'lucide-react'
+import { Bookmark, Ellipsis, EyeOff, FileText, KeyRound, Shield, ShieldOff, Star, Globe, History as HistoryIcon, Download as DownloadIcon, MousePointerClick, Plus, Settings as SettingsIcon, type LucideIcon } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { AgentPane } from '../../src/agent/AgentPane.tsx'
 import { idle, type Event, type State as Machine } from '../../src/agent/machine.ts'
@@ -17,14 +17,17 @@ import shell from '../../src/App.module.css'
 import type { AgentInfo, State, TabInfo } from '../shared.ts'
 import styles from './App.module.css'
 import { FindBar, Prompts, UpdateNotice } from './Bars.tsx'
+import { BookmarkBar, BookmarksPage } from './Bookmarks.tsx'
 import { onSignal, onState, send } from './bridge.ts'
 import { DownloadsPage, ErrorPage, HistoryPage, Welcome } from './Pages.tsx'
 import { Settings } from './Settings.tsx'
+import { SignInDialog } from './SignIn.tsx'
 
 const inside: Record<string, [title: string, icon: LucideIcon]> = {
   [newTabUrl]: ['New tab', Plus],
   [settingsUrl]: ['Settings', SettingsIcon],
   'inset:history': ['History', HistoryIcon],
+  'inset:bookmarks': ['Bookmarks', Bookmark],
   'inset:downloads': ['Downloads', DownloadIcon],
 }
 
@@ -75,6 +78,7 @@ export function App() {
   const [finding, setFinding] = useState(0)
   const [grouping, setGrouping] = useState<string>()
   const [focusCard, setFocusCard] = useState(false)
+  const [told, setTold] = useState<string>()
   const address = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -84,12 +88,18 @@ export function App() {
       if (signal === 'find') setFinding((count) => count + 1)
       if (signal === 'newGroup') setGrouping(detail)
       if (signal === 'focusCard') setFocusCard(true)
+      if (signal === 'told') setTold(detail)
     })
     send({ type: 'ready' })
   }, [])
 
   const activeId = state?.activeId
   useEffect(() => setFinding(0), [activeId])
+  useEffect(() => {
+    if (!told) return
+    const timer = setTimeout(() => setTold(undefined), 6000)
+    return () => clearTimeout(timer)
+  }, [told])
   const waiting = state?.agent.status === 'waiting'
   useEffect(() => {
     if (!waiting) setFocusCard(false)
@@ -126,8 +136,9 @@ export function App() {
     if (showsPage) return <Hole />
     if (url === settingsUrl) return <Settings state={state} />
     if (url === 'inset:history') return <HistoryPage latest={state.recent[0]?.at} />
+    if (url === 'inset:bookmarks') return <BookmarksPage count={state.bookmarks} folders={state.folders} />
     if (url === 'inset:downloads') return <DownloadsPage downloads={state.downloads} />
-    if (agent.available && !state.settings.welcomed) return <Welcome model={state.model} />
+    if (agent.available && !state.private && !state.settings.welcomed) return <Welcome model={state.model} />
     return <NewTab key={tab.id} recent={state.recent.slice(0, 6).map((visit) => ({ ...visit, icon: Globe }))} {...shared} />
   }
 
@@ -166,19 +177,48 @@ export function App() {
             address={
               <AddressField url={url} insecure={showsPage && isInsecure(url)} inputRef={address} {...shared} />
             }
-            menu={<IconButton icon={Ellipsis} label="Menu" aria-haspopup="menu" onClick={() => send({ type: 'appMenu' })} />}
+            menu={
+              <>
+                {state.private && (
+                  <span className={styles.private}>
+                    <EyeOff /> Private
+                  </span>
+                )}
+                {showsPage && tab.id !== agent.tabId && (
+                  <>
+                    {state.settings.savePasswords && <IconButton icon={KeyRound} label={state.logins ? 'Fill in a saved password' : 'Passwords'} aria-haspopup="menu" data-on={state.logins > 0 || undefined} onClick={() => send({ type: 'passwordMenu' })} />}
+                    {state.settings.blockAds && (
+                      <IconButton
+                        icon={state.blocksHere ? Shield : ShieldOff}
+                        label={state.blocksHere ? `Blocked ${tab.blocked} on this page. Stop blocking on this site` : 'Block ads and trackers on this site'}
+                        aria-pressed={state.blocksHere}
+                        onClick={() => send({ type: 'blockHere', on: !state.blocksHere })}
+                      />
+                    )}
+                    <IconButton icon={Star} label={state.bookmarked ? 'Remove bookmark' : 'Add bookmark'} data-on={state.bookmarked || undefined} aria-pressed={state.bookmarked} onClick={() => send({ type: 'toggleBookmark' })} />
+                  </>
+                )}
+                <IconButton icon={Ellipsis} label="Menu" aria-haspopup="menu" onClick={() => send({ type: 'appMenu' })} />
+              </>
+            }
             agentOpen={state.agentOpen}
             onToggleAgent={
               agent.available ? () => send({ type: 'agentPane', open: !state.agentOpen, width: state.agentWidth }) : undefined
             }
           />
+          {state.settings.bookmarkBar && <BookmarkBar bar={state.bar} folders={state.folders} />}
           <div className={shell.panes}>
             <PagePane
               title={tab ? tabView(tab).title : 'No open tabs'}
               bars={
                 <>
                   <UpdateNotice update={state.update} notice={state.notice} />
-                  <Prompts asking={state.asking} popup={state.popup} />
+                  <Prompts asking={state.asking} popup={state.popup} crashed={state.crashed} />
+                  {told && (
+                    <div className={styles.bar} role="status">
+                      <p>{told}</p>
+                    </div>
+                  )}
                   {finding > 0 && showsPage && (
                     <FindBar
                       found={state.found}
@@ -223,6 +263,7 @@ export function App() {
             )}
           </div>
         </div>
+        {state.signIn && <SignInDialog key={state.signIn.id} signIn={state.signIn} />}
         {grouping && <GroupDialog onEnd={() => setGrouping(undefined)} onName={(group) => send({ type: 'setGroup', id: grouping, group })} />}
       </div>
     </WindowActionsContext>

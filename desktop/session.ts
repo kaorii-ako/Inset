@@ -31,6 +31,7 @@ export const webPreferences = {
   navigateOnDragDrop: false,
   spellcheck: false,
 }
+export const pagePreferences = { ...webPreferences, plugins: true }
 
 export function webSession(name: string, permissions: PermissionHost): Session {
   const web = session.fromPartition(name)
@@ -58,6 +59,10 @@ export class Downloads {
 
   constructor(changed: () => void) {
     this.#changed = changed
+  }
+
+  get busy() {
+    return this.list.some(({ state }) => state === 'going')
   }
 
   watch(web: Session) {
