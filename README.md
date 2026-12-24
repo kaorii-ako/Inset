@@ -24,14 +24,19 @@ You need Node 22 and an x64 Linux computer.
     npm ci
     npm run package:linux
 
-This makes `release/Inset-0.1.0-x64.AppImage`. Make the file executable and open it. Inset needs unprivileged user namespaces for its sandbox and will not run without it.
+This makes `release/Inset-0.2.0-x64.AppImage`. Make the file executable and open it. Inset needs unprivileged user namespaces for its sandbox and will not run without it.
 
 The first launch explains what a model is for. You can skip it and use Inset as a normal browser.
+
+## Updates
+
+The AppImage checks for a new version once a day, downloads it and offers "Restart to update". It installs only files that are signed with the Inset key, match the signed checksum and are newer than the running version. You can turn the check off in Settings. Inset warns you when it is more than 30 days old.
+
+Automatic updates start working once the public release page exists.
 
 ## What is not here
 
 - Saved passwords, sync, extensions, HTTP basic sign-in and protected video such as Netflix.
-- Automatic updates. A browser needs security updates, so rebuild with the newest Electron often if you use this daily.
 - A tested macOS version. There is a build workflow, but nobody has run its result.
 - Some sites may refuse Inset. Reddit did when we tested.
 
@@ -41,6 +46,7 @@ The first launch explains what a model is for. You can skip it and use Inset as 
     npm run test:web       the web demo
     npm run test:safety    approval rules with Playwright
     npm run test:desktop   the real app
+    npm run test:update    a real update between two AppImages
     npm run test:agent     approval rules in the real app
     npm run eval           the agent with a real model
 

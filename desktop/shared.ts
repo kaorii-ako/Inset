@@ -40,6 +40,10 @@ const shapes = {
   restoreTabs: { on: 'boolean' },
   sidebar: { collapsed: 'boolean' },
   agentPane: { open: 'boolean', width: 'number' },
+  checkUpdates: { on: 'boolean' },
+  checkNow: {},
+  restartToUpdate: {},
+  hideNotice: {},
   finishWelcome: {},
   chooseModel: {},
   startModel: {},
@@ -135,11 +139,26 @@ export type ModelInfo = {
 }
 export type Detail = { key: string; label: string; value: string }
 
+export type UpdateInfo = {
+  state: 'idle' | 'checking' | 'current' | 'downloading' | 'ready' | 'failed'
+  version: string
+  days: number
+  old: boolean
+  possible: boolean
+  next?: string
+  notes?: string
+  received?: number
+  size?: number
+  checkedAt?: number
+  problem?: string
+}
+
 export type Settings = {
   theme: Theme
   engine: Engine
   keepHistory: boolean
   restoreTabs: boolean
+  checkUpdates: boolean
   permissions: string[]
   agentOn: boolean
   welcomed: boolean
@@ -164,6 +183,8 @@ export type State = {
   details: Detail[]
   agent: AgentInfo
   model: ModelInfo
+  update: UpdateInfo
+  notice: boolean
 }
 
 export type Signal = 'focusAddress' | 'find' | 'newGroup' | 'focusCard'

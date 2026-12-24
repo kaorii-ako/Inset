@@ -55,3 +55,14 @@
 ## Repository
 
 - On 24 December 2026 every commit was rewritten to the owner's GitHub no-reply address. Files, messages and dates did not change. The `origin` remote was removed so that the old commits are not fetched or pushed by accident. A full backup is outside the repository, in `~/projects/Inset-backups/2026-12-24`.
+
+## Updates
+
+- The update file `latest.json` is signed with Ed25519. The public key is `desktop/package/update-key.pem` and is built into the app. The private key is outside the repository and is never printed. If it is lost, installed copies cannot be updated and people must download again. If it leaks, someone else can sign updates.
+- The signature is checked before anything is read from the file or downloaded. The AppImage is checked against the signed size and SHA-512 after the download and again just before it replaces the old one.
+- Releases go to a separate public repository that holds only the AppImage, the signed update file, checksums and notes. The planned name is `kaorii-ako/inset-releases`, set in `desktop/package/update-url.txt`. It does not exist yet, so checks fail with a clear message until then.
+- Inset finds the newest release through GitHub's "latest" address, which skips anything marked as a pre-release. Do not mark a beta as a pre-release.
+- Known limit: someone who controls the network can hide a new version, but cannot install an old or false one. The 30 day warning covers this, because it counts from the build date and needs no network.
+- The warning uses the age of the build. Electron ships security fixes every few weeks, so a build older than 30 days is almost certainly missing some.
+- Electron's own relaunch does not work from an AppImage. A small detached shell waits for the old copy to exit and starts the new one.
+- `npm run release` prepares a draft folder and never uploads. `scripts/check-versions.mjs` runs weekly on GitHub and fails when Electron has a newer release in the same line or llama.cpp is 30 days behind. GitHub emails the owner about failed runs.

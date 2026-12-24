@@ -72,6 +72,14 @@ const check = async (name: string, run: () => Promise<unknown>) => {
   await send({ type: 'stopTask' })
 }
 
+await check('an update does not restart Inset during a task', async () => {
+  await start(steps('/', 'Pay ฿100'))
+  await card()
+  await send({ type: 'restartToUpdate' })
+  await until('the reason', async () => /agent is working/.test((await state()).update.problem ?? ''))
+  assert.equal((await agent()).status, 'waiting')
+})
+
 await check('an approval given too fast is ignored, a later one works', async () => {
   await start(steps('/', 'Pay ฿100'))
   const { id } = await card()

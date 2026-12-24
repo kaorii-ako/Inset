@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import { Button } from '../../src/components/Button.tsx'
 import { ClearData, Fact, Section } from '../../src/screens/Settings.tsx'
 import settings from '../../src/screens/Settings.module.css'
-import type { Detail, Engine, State, Theme } from '../shared.ts'
+import type { Detail, Engine, State, Theme, UpdateInfo } from '../shared.ts'
 import styles from './App.module.css'
 import { send } from './bridge.ts'
 import { size } from './Pages.tsx'
@@ -24,12 +24,22 @@ const permissionNames: Record<string, string> = {
   'clipboard-read': 'Read what you copied',
 }
 
+const updateText = ({ possible, state, next, received, size: all, version, problem }: UpdateInfo) => {
+  if (problem) return problem
+  if (!possible) return 'This copy cannot update itself. Only the AppImage can.'
+  if (state === 'checking') return 'Checking for updates.'
+  if (state === 'downloading') return `Downloading ${next}: ${size(received)} of ${size(all)}.`
+  if (state === 'ready') return `Version ${next} is ready.`
+  if (state === 'current') return `Version ${version} is the newest.`
+  return 'Not checked yet.'
+}
+
 const memory = ({ memory, gpuMemory }: State['model']) =>
   [gpuMemory && `${size(gpuMemory)} on the graphics card`, memory && `${size(memory)} in main memory`].filter(Boolean).join(', ')
 
 export function Settings({ state }: { state: State }) {
   const id = useId()
-  const { settings: saved, model, agent, details } = state
+  const { settings: saved, model, agent, details, update } = state
   const running = model.state === 'running'
   const active = agent.status === 'working' || agent.status === 'waiting'
   return (
@@ -144,6 +154,39 @@ export function Settings({ state }: { state: State }) {
           warning="This removes your history, cookies, site data and cached files, and signs you out of websites. Open tabs, downloaded files, your details and your model stay."
           onClear={() => send({ type: 'clearData' })}
         />
+      </Section>
+
+      <Section title="Updates">
+        <dl>
+          <Fact name="Version" value={`${update.version}, built ${update.days === 0 ? 'today' : update.days === 1 ? '1 day ago' : `${update.days} days ago`}`} />
+        </dl>
+        {update.old && (
+          <p className={styles.problem}>
+            This version is more than 30 days old. It is probably missing security fixes.
+          </p>
+        )}
+        <div className={settings.row}>
+          <p className={settings.hint} role="status">
+            {updateText(update)}
+          </p>
+          {update.state === 'ready' ? (
+            <Button variant="primary" onClick={() => send({ type: 'restartToUpdate' })}>
+              Restart to update
+            </Button>
+          ) : (
+            <Button disabled={!update.possible || update.state === 'checking' || update.state === 'downloading'} onClick={() => send({ type: 'checkNow' })}>
+              Check now
+            </Button>
+          )}
+        </div>
+        {update.state === 'ready' && update.notes && <p className={styles.notes}>{update.notes}</p>}
+        <label className={settings.row}>
+          <span>
+            Check for updates every day
+            <span className={settings.hint}>Inset asks the release page on GitHub and downloads new versions. It sends nothing about you.</span>
+          </span>
+          <input type="checkbox" checked={saved.checkUpdates} onChange={(event) => send({ type: 'checkUpdates', on: event.target.checked })} />
+        </label>
       </Section>
 
       <Section title="Appearance">

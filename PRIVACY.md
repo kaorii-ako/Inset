@@ -1,6 +1,6 @@
 # Privacy
 
-Inset has no telemetry, no accounts, no crash reports and no update checks. Your browsing, tasks, details and model stay on your computer.
+Inset has no telemetry, no accounts, and no crash reports. Your browsing, tasks, details and model stay on your computer.
 
 ## Requests Inset makes by itself
 
@@ -8,8 +8,10 @@ Inset has no telemetry, no accounts, no crash reports and no update checks. Your
 |---|---|---|
 | Site icon | When you open a page that names an icon | The address the page gives, without cookies |
 | Local model | Only while a model is running | A server on this computer (`127.0.0.1`), with a random port and key |
+| Update check | 15 seconds after the AppImage starts, then once a day. Off in Settings, under Updates | The Inset release page on GitHub, for `latest.json` and `latest.json.sig`. Without cookies |
+| Update download | When a check finds a newer signed version | The same release page, for the new AppImage |
 
-That is the whole list. A clean copy left open for 40 seconds on 23 December 2026 made no network requests. The spelling dictionary that Chromium normally downloads from Google is turned off.
+That is the whole list. GitHub sees your IP address and the browser name when Inset checks, as it would for any visit. Nothing about you or your browsing is added. A clean copy of 0.1.0 left open for 40 seconds on 23 December 2026 made no network requests; the update check was added after that. The spelling dictionary that Chromium normally downloads from Google is turned off.
 
 ## Requests you cause
 

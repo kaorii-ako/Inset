@@ -169,6 +169,8 @@ export class Window {
       agentWidth: this.#agentWidth,
       settings: settings.value,
       details: this.#browser.details,
+      update: this.#browser.updater.info,
+      notice: this.#browser.notice,
     }
   }
 

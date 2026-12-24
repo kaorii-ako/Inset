@@ -188,3 +188,8 @@
 .rename input {
   font: var(--type-body);
 }
+
+.notes {
+  color: var(--muted);
+  white-space: pre-line;
+}

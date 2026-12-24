@@ -49,6 +49,31 @@ export function FindBar({ found, focusKey, onClose }: { found: State['found']; f
   )
 }
 
+export function UpdateNotice({ update, notice }: Pick<State, 'update' | 'notice'>) {
+  const ready = update.state === 'ready'
+  if (!notice || (!ready && !update.old)) return null
+  return (
+    <div className={styles.bar} role="status">
+      <p>
+        {update.problem ??
+          (ready
+            ? `Inset ${update.next} is ready.`
+            : `This version of Inset is ${update.days} days old and is probably missing security fixes.`)}
+      </p>
+      {ready ? (
+        <Button size="small" onClick={() => send({ type: 'restartToUpdate' })}>
+          Restart to update
+        </Button>
+      ) : (
+        <Button size="small" onClick={() => send({ type: 'openPage', page: 'settings' })}>
+          Open Settings
+        </Button>
+      )}
+      <IconButton icon={X} label="Dismiss" onClick={() => send({ type: 'hideNotice' })} />
+    </div>
+  )
+}
+
 export function Prompts({ asking, popup }: Pick<State, 'asking' | 'popup'>) {
   return (
     <>

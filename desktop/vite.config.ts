@@ -1,13 +1,20 @@
 import react from '@vitejs/plugin-react'
 import { builtinModules } from 'node:module'
 import { defineConfig } from 'vite'
+import { readFileSync } from 'node:fs'
 import { agentRate } from './rate.ts'
 
+const fromHere = (name: string) => readFileSync(new URL(name, import.meta.url), 'utf8')
+const updates = {
+  __UPDATE_URL__: JSON.stringify(process.env.INSET_UPDATE_URL ?? fromHere('./package/update-url.txt').trim()),
+  __UPDATE_KEY__: JSON.stringify(process.env.INSET_UPDATE_KEY ?? fromHere('./package/update-key.pem')),
+  __BUILT_AT__: process.env.INSET_BUILT_AT ?? String(Date.now()),
+}
 const external = ['electron', ...builtinModules, ...builtinModules.map((name) => `node:${name}`)]
 const node = (entry: string, format: 'es' | 'cjs', file: string) =>
   defineConfig({
     publicDir: false,
-    define: { __AGENT_RATE__: JSON.stringify(agentRate) },
+    define: { __AGENT_RATE__: JSON.stringify(agentRate), ...updates },
     build: {
       target: 'esnext',
       outDir: 'out/desktop',

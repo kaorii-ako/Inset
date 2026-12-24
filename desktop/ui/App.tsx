@@ -16,7 +16,7 @@ import { hostOf, isInternal, newTabUrl, settingsUrl } from '../../src/shell/url.
 import shell from '../../src/App.module.css'
 import type { AgentInfo, State, TabInfo } from '../shared.ts'
 import styles from './App.module.css'
-import { FindBar, Prompts } from './Bars.tsx'
+import { FindBar, Prompts, UpdateNotice } from './Bars.tsx'
 import { onSignal, onState, send } from './bridge.ts'
 import { DownloadsPage, ErrorPage, HistoryPage, Welcome } from './Pages.tsx'
 import { Settings } from './Settings.tsx'
@@ -177,6 +177,7 @@ export function App() {
               title={tab ? tabView(tab).title : 'No open tabs'}
               bars={
                 <>
+                  <UpdateNotice update={state.update} notice={state.notice} />
                   <Prompts asking={state.asking} popup={state.popup} />
                   {finding > 0 && showsPage && (
                     <FindBar

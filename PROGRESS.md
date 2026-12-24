@@ -8,8 +8,8 @@ The owner's plan has stages 0 to 6. Continue from the first one that is not done
 |---|---|
 | 0. Clean the repository | Done locally. Waiting for the owner: hide the old public repository, name a new private one, then push |
 | 1. Logo | Waiting for the owner to pick a colour from `design/logo/colours-v1.png` |
-| 2. Updates (0.2.0) | In progress |
-| 3. Everyday browser (0.3.0) | Not started |
+| 2. Updates (0.2.0) | Done. 12 real update checks between two AppImages pass with `npm run test:update` |
+| 3. Everyday browser (0.3.0) | In progress |
 | 4. Useful local AI (0.4.0) | Not started |
 | 5. Security review | Not started |
 | 6. Launch (1.0.0-beta) | Not started |

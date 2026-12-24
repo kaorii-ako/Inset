@@ -4,6 +4,7 @@ import { History } from './history.ts'
 import { Downloads, webSession, type PermissionHost } from './session.ts'
 import type { AgentInfo, Command, Detail, Engine, ModelInfo, Settings, Visit } from './shared.ts'
 import { isObject, Store } from './store.ts'
+import { Updater } from './updates.ts'
 import { Window, type SavedWindow, type Tab } from './window.ts'
 import { newTabUrl } from '../src/shell/url.ts'
 
@@ -30,6 +31,8 @@ export class Browser implements PermissionHost {
   readonly history: History
   readonly downloads: Downloads
   readonly agent: AgentRunner
+  readonly updater: Updater
+  notice = true
   readonly windows: Window[] = []
   #sessionStore: Store<SavedWindow[]>
   #detailStore: Store<{ sealed?: string; plain?: Detail[] }>
@@ -42,7 +45,7 @@ export class Browser implements PermissionHost {
     this.settings = new Store<Settings>(
       data,
       'settings',
-      { theme: 'system', engine: 'duckduckgo', keepHistory: true, restoreTabs: true, permissions: [], agentOn: false, welcomed: false },
+      { theme: 'system', engine: 'duckduckgo', keepHistory: true, restoreTabs: true, checkUpdates: true, permissions: [], agentOn: false, welcomed: false },
       isObject,
     )
     if (modelFile) this.settings.set({ ...this.settings.value, modelFile })
@@ -56,6 +59,7 @@ export class Browser implements PermissionHost {
     this.#agentSession = webSession('persist:agent', { granted: () => false, ask: async () => false })
     this.downloads = new Downloads(() => this.changed())
     this.downloads.watch(this.web)
+    this.updater = new Updater(() => this.changed())
     this.agent = new AgentRunner(this.#agentSession, {
       server,
       rate,
@@ -97,6 +101,7 @@ export class Browser implements PermissionHost {
   }
 
   start(urls: string[]) {
+    this.updater.schedule(this.settings.value.checkUpdates)
     const saved = this.settings.value.restoreTabs ? this.#sessionStore.value.filter((x) => isObject(x) && Array.isArray(x.tabs)) : []
     const pinned = this.#sessionStore.value.flatMap((x) => (Array.isArray(x?.tabs) ? x.tabs.filter((tab) => tab.pinned) : []))
     if (saved.some((x) => x.tabs.length)) for (const window of saved) this.openWindow(window)
@@ -127,6 +132,18 @@ export class Browser implements PermissionHost {
     if (!this.windows.length && process.platform !== 'darwin') app.quit()
   }
 
+  async #restartToUpdate() {
+    const { status } = this.agent.info
+    const busy =
+      status === 'working' || status === 'waiting'
+        ? 'The agent is working. Finish or stop its task first.'
+        : this.downloads.list.some(({ state }) => state === 'going')
+          ? 'A download is still going. Let it finish or cancel it first.'
+          : undefined
+    if (busy) return this.updater.hold(busy)
+    if (await this.updater.install()) app.quit()
+  }
+
   saveSession() {
     if (this.#quitting || !this.windows.length) return
     this.#sessionStore.set(this.windows.map((window) => window.save()))
@@ -137,6 +154,7 @@ export class Browser implements PermissionHost {
     this.#quitting = true
     for (const store of [this.settings, this.#sessionStore, this.#detailStore]) store.flush()
     this.history.flush()
+    this.updater.stop()
     await this.agent.stopModel()
   }
 
@@ -224,6 +242,16 @@ export class Browser implements PermissionHost {
         return this.#save({ keepHistory: command.on })
       case 'restoreTabs':
         return this.#save({ restoreTabs: command.on })
+      case 'checkUpdates':
+        this.updater.schedule(command.on)
+        return this.#save({ checkUpdates: command.on })
+      case 'checkNow':
+        return void this.updater.check()
+      case 'restartToUpdate':
+        return void this.#restartToUpdate()
+      case 'hideNotice':
+        this.notice = false
+        return this.changed()
       case 'finishWelcome':
         return this.#save({ welcomed: true })
       case 'useAgent':
