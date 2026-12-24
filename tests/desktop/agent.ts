@@ -32,6 +32,7 @@ export async function agentApp(number: number, model?: string): Promise<AgentApp
   const app = await launch(number, {
     data,
     focus: false,
+    args: process.env.SCALE ? [`--force-device-scale-factor=${process.env.SCALE}`] : [],
     env: model
       ? { INSET_TEST_MODEL: file }
       : { INSET_TEST_SERVER: `${process.cwd()}/tests/desktop/fake-llama.mjs`, INSET_TEST_THINK: `http://127.0.0.1:${port}`, INSET_TEST_MODEL: file },

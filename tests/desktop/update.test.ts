@@ -34,7 +34,7 @@ const server = createServer((request, response) => {
   if (request.url === '/latest.json.sig') return response.end(mode.signature)
   if (request.url === '/slow') return void response.writeHead(200, { 'content-disposition': 'attachment; filename=slow.bin', 'content-type': 'application/octet-stream', 'content-length': '900000' }).write(Buffer.alloc(200_000))
   if (request.url === '/page') return response.writeHead(200, { 'content-type': 'text/html' }).end('<title>Kept page</title>')
-  if (!request.url?.endsWith('.AppImage')) return response.writeHead(404).end()
+  if (!/^\/v0\.2\.0\/Inset-0\.2\.0-x64\.AppImage$/.test(request.url ?? '')) return response.writeHead(404).end()
   downloads++
   const bytes = mode.send ?? after
   response.writeHead(200, { 'content-length': bytes.length })

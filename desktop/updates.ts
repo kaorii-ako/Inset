@@ -10,6 +10,7 @@ import { matches, readRelease, type Release } from './release.ts'
 import type { UpdateInfo } from './shared.ts'
 
 declare const __UPDATE_URL__: string
+declare const __UPDATE_FILES__: string
 declare const __UPDATE_KEY__: string
 declare const __BUILT_AT__: number
 
@@ -49,14 +50,14 @@ export class Updater {
     this.#timer = setInterval(() => void this.check(), day)
   }
 
-  async #get(name: string, signal: AbortSignal) {
-    const response = await net.fetch(new URL(name, __UPDATE_URL__).href, { signal, credentials: 'omit', cache: 'no-store' })
+  async #get(url: string, signal: AbortSignal) {
+    const response = await net.fetch(url, { signal, credentials: 'omit', cache: 'no-store' })
     if (!response.ok || !response.body) throw new Error(`The update server answered ${response.status}.`)
     return response
   }
 
   async #text(name: string) {
-    const text = await (await this.#get(name, AbortSignal.timeout(30_000))).text()
+    const text = await (await this.#get(__UPDATE_URL__ + name, AbortSignal.timeout(30_000))).text()
     if (text.length > longestText) throw new Error('The update file is too long.')
     return text
   }
@@ -100,7 +101,7 @@ export class Updater {
       },
     })
     try {
-      const { body } = await this.#get(release.file, this.#stop.signal)
+      const { body } = await this.#get(__UPDATE_FILES__.replace('{version}', release.version) + release.file, this.#stop.signal)
       await pipeline(Readable.fromWeb(body as never), count, createWriteStream(path, { mode: 0o600 }))
       if (!(await matches(path, release))) throw new Error('The download is damaged or incomplete, so it was deleted.')
     } catch (error) {

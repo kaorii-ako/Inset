@@ -77,7 +77,7 @@ export async function launch(number: number, { data = freshData(), args = [], en
     tool,
     shot: (name) => {
       mkdirSync('out/shots', { recursive: true })
-      execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'x11grab', '-video_size', '1440x900', '-i', `:${number}`, '-frames:v', '1', `out/shots/${name}.png`])
+      execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'x11grab', '-video_size', process.env.SCREEN ?? '1440x900', '-i', `:${number}`, '-frames:v', '1', `out/shots/${name}.png`])
     },
     close: async () => {
       const { pid } = app.process()

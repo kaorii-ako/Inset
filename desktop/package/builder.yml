@@ -34,6 +34,8 @@ linux:
   extraResources: &llama
     - from: desktop/package/icon.png
       to: icon.png
+    - from: desktop/package/THIRD-PARTY.txt
+      to: THIRD-PARTY.txt
     - from: vendor/llama
       to: llama
       filter:
@@ -55,5 +57,7 @@ mac:
   icon: desktop/package/icon.png
   category: public.app-category.productivity
   extraResources:
+    - from: desktop/package/THIRD-PARTY.txt
+      to: THIRD-PARTY.txt
     - from: vendor/llama
       to: llama

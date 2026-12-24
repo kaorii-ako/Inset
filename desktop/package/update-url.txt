@@ -1,1 +1,2 @@
-https://github.com/kaorii-ako/inset-releases/releases/latest/download/
+https://raw.githubusercontent.com/kaorii-ako/inset-releases/main/
+https://github.com/kaorii-ako/inset-releases/releases/download/v{version}/

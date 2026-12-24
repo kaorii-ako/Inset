@@ -32,7 +32,7 @@ export function EverydaySettings({ state }: { state: State }) {
         <label className={settings.row}>
           <span>
             Block ads and trackers
-            <span className={settings.hint}>Uses EasyList, EasyPrivacy, uBlock Origin and Peter Lowe's lists, which come with Inset. Turn it off for one site with the shield next to the address.</span>
+            <span className={settings.hint}>Uses the EasyList, EasyPrivacy and uBlock Origin lists, which come with Inset. Turn it off for one site with the shield next to the address.</span>
           </span>
           <input type="checkbox" checked={saved.blockAds} onChange={(event) => send({ type: 'blockAds', on: event.target.checked })} />
         </label>

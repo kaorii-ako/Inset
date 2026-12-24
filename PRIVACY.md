@@ -9,8 +9,8 @@ Inset has no telemetry, no accounts, and no crash reports. Your browsing, tasks,
 | Site icon | When you open a page that names an icon | The address the page gives, without cookies |
 | Local model | Only while a model is running | A server on this computer (`127.0.0.1`), with a random port and key |
 | Model download | Only after you press Download | `huggingface.co` and the file servers it sends Inset to, without cookies. They see your IP address |
-| Update check | 15 seconds after the AppImage starts, then once a day. Off in Settings, under Updates | The Inset release page on GitHub, for `latest.json` and `latest.json.sig`. Without cookies |
-| Update download | When a check finds a newer signed version | The same release page, for the new AppImage |
+| Update check | 15 seconds after the AppImage starts, then once a day. Off in Settings, under Updates | The Inset releases repository, at `raw.githubusercontent.com`, for `latest.json` and `latest.json.sig`. Without cookies |
+| Update download | When a check finds a newer signed version | That repository's release page at `github.com`, and the file servers it sends Inset to, for the new AppImage |
 
 That is the whole list. GitHub sees your IP address and the browser name when Inset checks, as it would for any visit. Nothing about you or your browsing is added. A clean copy of 0.1.0 left open for 40 seconds on 23 December 2026 made no network requests; the update check was added after that. The spelling dictionary that Chromium normally downloads from Google is turned off.
 

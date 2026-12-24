@@ -3,6 +3,8 @@
 ## 1.0.0-beta
 
 - The first public beta, for 64-bit Linux. It brings together everything from 0.1.0 to 0.4.0.
+- Beta versions can now find updates.
+- Licence notices for the software and lists that Inset uses are in the package.
 - A new website with real screenshots, the checksum, the known limits, and pages for privacy, security and changes.
 - "Make default" now works on GNOME, and the menu entry keeps its icon.
 - The agent stays off until you turn it on. It finished 25 of 30 new tasks (83%), and our bar for turning it on by default is 85%.

@@ -5,8 +5,11 @@ import { readFileSync } from 'node:fs'
 import { agentRate } from './rate.ts'
 
 const fromHere = (name: string) => readFileSync(new URL(name, import.meta.url), 'utf8')
+const local = process.env.INSET_UPDATE_URL
+const [feed, files] = local ? [local, `${local}v{version}/`] : fromHere('./package/update-url.txt').trim().split('\n')
 const updates = {
-  __UPDATE_URL__: JSON.stringify(process.env.INSET_UPDATE_URL ?? fromHere('./package/update-url.txt').trim()),
+  __UPDATE_URL__: JSON.stringify(feed),
+  __UPDATE_FILES__: JSON.stringify(files),
   __UPDATE_KEY__: JSON.stringify(process.env.INSET_UPDATE_KEY ?? fromHere('./package/update-key.pem')),
   __BUILT_AT__: process.env.INSET_BUILT_AT ?? String(Date.now()),
 }
