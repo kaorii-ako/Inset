@@ -35,6 +35,7 @@ Pushed to `main` when the owner asked for it. Nothing was published or deployed.
 1. Try the checks by hand listed in `REPORT.md`.
 2. Run the macOS workflow and test the result on a Mac.
 3. Close the two known gaps before turning the agent on by default.
+4. Choose the logo colours, then replace the old icon in `public/icon.svg`, `desktop/package/icon.png` and `public/preview.png`. The approved shape is in `design/logo/`.
 
 ## Running things
 

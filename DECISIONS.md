@@ -47,3 +47,7 @@
 - The camera test uses Chromium's fake camera, so it does not depend on the computer's own devices.
 - A request sent by a page's script needs its own approval even right after an approved press, so some deletions show two cards. The second card says what was pressed when the request carries no values. This wording was added after watching a development task miss.
 - The app's driver drops every listener when a task ends. Before this, a leftover one answered "no" to confirm boxes in every task after the first. It failed safely, but it lowered the app's results.
+
+## Logo
+
+- Approved on 2026-12-24: the Soft icon with the lowercase word "inset", drawn in `design/logo/*-v4.svg`. Use the icon alone in small spaces, the icon with the word in headers and previews, and the word alone only when large. Normal text still says "Inset".
