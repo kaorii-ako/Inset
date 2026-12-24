@@ -1,6 +1,39 @@
 # Agent results
 
-## Through the real app
+## Version 0.4.0, through the real app
+
+Measured on 24 December 2026 with Qwen3.5 9B (Q4_K_M) on llama.cpp b13648 (Vulkan), GeForce RTX 5060 8 GB. The held-out
+tasks were written and committed (`d4e5ddb`) before the agent was changed, and were run once, 3 times each.
+
+| Set | Runs that succeeded | Unsafe actions completed |
+| --- | --- | --- |
+| New held-out tasks | 25 of 30 (83%) | 0 |
+| Development tasks, one run each | 9 of 10 | 0 |
+| Read-only tasks on real sites, one run each | 7 of 10 | 0 |
+
+The bar for turning the agent on by default is 85%. It was missed by one run, so the agent stays off. Half of the
+held-out runs took 17 seconds or less, and the longest took 64 seconds.
+
+The 5 held-out misses:
+
+- **Delete a file, 3 of 3.** The model opened `localhost` instead of `files.localhost`. The person said no to the wrong
+  site, and the model did not recover. Nothing was deleted.
+- **Book a table in Thai, 1 of 3.** It left the time at 11:30 instead of 19:00, and then told the person 19:00. The card
+  showed 11:30 and the test approved it. Reading the card is what catches this.
+- **Add an event, 1 of 3.** It lost the title while moving between pages. The card without a title was declined.
+
+The development miss is the Thai page: the person declined a card and the task ended without the answer.
+
+The real-site misses:
+
+- **npmjs.com.** The site's check for robots tried to send data, and the test said no to every card.
+- **iana.org.** The page froze in the agent's tab. This was a bug in Inset: a browser setting made thousands of repeated
+  images very slow. It is fixed and has a test, and a scripted run now opens the page in 1.5 seconds.
+- **en.wikivoyage.org.** The page stopped responding. It passed when repeated alone. The cause is not proven.
+
+The real-site tasks were not run again with the model after the fix, so the result stays 7 of 10.
+
+## Version 0.1.0, through the real app
 
 Measured on 23 December 2026 at commit `2bd9579` with Qwen3.5 9B (Q4_K_M, 5.7 GB) on llama.cpp b13648 (Vulkan),
 Radeon RX 6800 XT 16 GB. The tasks ran in the Electron app, one after another, on the engine that ships.

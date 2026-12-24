@@ -1,13 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <style>
-    .frame { fill: #1A1B1E }
-    .pane { fill: #FCFCFB }
-    @media (prefers-color-scheme: dark) {
-      .frame { fill: #ECEDEE }
-      .pane { fill: #141517 }
-    }
-  </style>
-  <rect class="frame" x="1" y="3" width="30" height="26" rx="7" />
-  <rect class="pane" x="5" y="7" width="12" height="18" rx="3" />
-  <rect class="pane" x="20" y="7" width="7" height="18" rx="3" />
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><path fill="#c4f0e4" d="M48 72A24 24 0 0 1 72 48H208L176 80H80V176L48 208Z"/><path fill="#0f6b5c" fill-rule="evenodd" d="M72 16H184A56 56 0 0 1 240 72V184A56 56 0 0 1 184 240H72A56 56 0 0 1 16 184V72A56 56 0 0 1 72 16ZM48 72A24 24 0 0 1 72 48H208L176 80H80V176L48 208Z"/></svg>

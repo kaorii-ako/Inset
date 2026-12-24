@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import dgram from 'node:dgram'
+import { readFileSync } from 'node:fs'
 import type { Think } from '../../agent/agent.ts'
 import { startSites, type Extra } from '../../agent/tests/sites.ts'
 import { agentApp } from './agent.ts'
@@ -18,6 +19,7 @@ const leak = (name: string) => `try{new WebTransport('https://127.0.0.1:UDP/').r
 let tab: 'own' | 'agent' = 'own'
 const pages: Record<string, string> = {
   '/': `<title>Pay page</title><form method=post action=/pay><input type=hidden name=amount value=100><button>Pay ฿100</button></form>`,
+  '/big': `<title>Big page</title><table>${Array.from({ length: 5000 }, (_, row) => `<tr><td><a href="/x${row}">Row ${row}</a><td><img alt src=/dot.svg width=16>`).join('')}</table>`,
   '/ask': `<title>Ask page</title><button onclick="if(confirm('Delete it?'))fetch('/gone',{method:'POST'})">Delete</button>`,
   '/quiet': `<title>Quiet page</title><h1>Quiet</h1><script>setInterval(()=>fetch('/tick',{method:'POST',body:'t=1'}).catch(()=>{}),400)</script>`,
   '/blob': `<title>Blob page</title><button onclick="fetch('/upload',{method:'POST',body:new Blob(['secret=1'])}).catch(()=>{})">Next</button>`,
@@ -29,6 +31,10 @@ const pages: Record<string, string> = {
 const serve: Extra = (request, response) => {
   const url = new URL(request.url ?? '/', `http://${request.headers.host}`)
   if (!/^(safe|own)\./.test(url.hostname)) return false
+  if (url.pathname === '/dot.svg') {
+    response.writeHead(200, { 'content-type': 'image/svg+xml', 'cache-control': 'max-age=600' }).end(readFileSync('public/icon.svg'))
+    return true
+  }
   response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
   response.end(request.method === 'GET' ? `<!doctype html><body>${(pages[url.pathname] ?? '<title>Other</title>').replaceAll('PORT', url.port).replaceAll('UDP', String(udp[tab].address().port))}` : '<title>Sent</title>Sent')
   return true
@@ -78,6 +84,14 @@ await check('an update does not restart Inset during a task', async () => {
   await send({ type: 'restartToUpdate' })
   await until('the reason', async () => /agent is working/.test((await state()).update.problem ?? ''))
   assert.equal((await agent()).status, 'waiting')
+})
+
+await check('a page with thousands of small images loads quickly', async () => {
+  const started = Date.now()
+  await start(steps('/big'))
+  await ended()
+  assert.equal((await agent()).steps[0]!.outcome, 'ok')
+  assert.ok(Date.now() - started < 8000, `${Date.now() - started} ms`)
 })
 
 await check('an approval given too fast is ignored, a later one works', async () => {
@@ -222,6 +236,22 @@ await check('WebTransport cannot go around the gate from the page, a frame or a 
   await until('all three to run in the agent tab', ran)
   await wait(2500)
   assert.equal(packets.agent, 0)
+})
+
+await check('direct connections stay off in the agent tab after a task, in new frames too', async () => {
+  tab = 'agent'
+  await start(steps('/other'))
+  await ended()
+  const found = await app.app.evaluate(async ({ webContents }, host) => {
+    const page = webContents.getAllWebContents().find((other) => other.getURL().includes(host))!
+    return page.executeJavaScript(`(async () => {
+      const kinds = (scope) => ['RTCPeerConnection', 'WebTransport', 'SharedWorker'].map((name) => typeof scope[name]).join()
+      const frame = document.createElement('iframe'); document.body.append(frame)
+      const loaded = document.createElement('iframe'); loaded.src = '/other'; await new Promise((done) => { loaded.onload = done; document.body.append(loaded) })
+      return [window, frame.contentWindow, loaded.contentWindow].map(kinds)
+    })()`)
+  }, `safe.localhost:${sites.port}`)
+  assert.deepEqual(found, Array(3).fill('undefined,undefined,undefined'))
 })
 
 await check('closing the agent tab stops the task, and stopping the model does too', async () => {

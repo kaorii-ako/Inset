@@ -8,6 +8,7 @@ Inset has no telemetry, no accounts, and no crash reports. Your browsing, tasks,
 |---|---|---|
 | Site icon | When you open a page that names an icon | The address the page gives, without cookies |
 | Local model | Only while a model is running | A server on this computer (`127.0.0.1`), with a random port and key |
+| Model download | Only after you press Download | `huggingface.co` and the file servers it sends Inset to, without cookies. They see your IP address |
 | Update check | 15 seconds after the AppImage starts, then once a day. Off in Settings, under Updates | The Inset release page on GitHub, for `latest.json` and `latest.json.sig`. Without cookies |
 | Update download | When a check finds a newer signed version | The same release page, for the new AppImage |
 
@@ -25,7 +26,8 @@ That is the whole list. GitHub sees your IP address and the browser name when In
 - History, open tabs, settings and saved site permissions are plain files in Inset's own folder, readable only by your user account. You can turn off history and reopening tabs in Settings, and clear data there.
 - The details you give the agent are encrypted with your system keyring when there is one. Without a keyring they are stored as plain text in the same folder.
 - Bookmarks are a plain file in the same folder.
-- Saved passwords are off until you turn them on. They are encrypted with your system keyring, and Inset refuses to save them without one. A copied password is cleared from the clipboard after 30 seconds if it is still there. The agent has no access to them.
+- Saved passwords are off until you turn them on. They are encrypted with your system keyring, and Inset refuses to save them without one. A copied password is cleared from the clipboard after 30 seconds, or when Inset quits, if it is still there. The agent has no access to them.
 - Importing reads temporary copies of another browser's bookmarks and history files and deletes the copies. It never opens password or cookie files.
-- Private windows keep cookies, site data, cache and permissions in memory and add nothing to history. Files you download and bookmarks you add there stay.
+- Private windows keep cookies, site data, cache and permissions in memory and add nothing to history. Files you download and bookmarks you add there stay on the computer. The list of downloads does not.
+- "Ask about this page" gives the text of the current tab to the model on your computer when you ask. What you typed into forms, hidden text and card numbers are left out. The answer is kept in memory until you close the tab or Inset.
 - Ad and tracker lists come with each version of Inset. Blocking makes no requests of its own.

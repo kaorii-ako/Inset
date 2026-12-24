@@ -41,6 +41,9 @@ if (publicKey !== readFileSync('desktop/package/update-key.pem', 'utf8')) {
   stop('The signing key does not match the public key built into Inset.')
 }
 writeFileSync(join(draft, 'SHA256SUMS'), `${sha256}  ${name}\n`)
+const source = readFileSync('desktop/package/update-url.txt', 'utf8').trim().replace('/latest/download/', '/download/')
+writeFileSync('src/landing/release.json', `${JSON.stringify({ version, size, sha256, url: `${source}v${version}/${name}` }, null, 2)}\n`)
 writeFileSync(join(draft, 'notes.md'), `${notes}\n`)
 console.log(`\nThe draft is in ${draft} (${(size / 1e6).toFixed(0)} MB). Nothing was published.`)
+console.log('src/landing/release.json now describes this file. Commit it, and deploy the website only after the release is public.')
 console.log(`Upload it when you are ready. Do not mark it as a pre-release, because Inset would not find it:\n  cd ${draft} && gh release create v${version} ${name} latest.json latest.json.sig SHA256SUMS --repo OWNER/RELEASES --title "Inset ${version}" --notes-file notes.md --draft`)

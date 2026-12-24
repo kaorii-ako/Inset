@@ -1,14 +1,17 @@
-import { app, clipboard, nativeTheme, safeStorage, shell, type AuthInfo, type Session, type WebContents } from 'electron'
+import { app, clipboard, nativeTheme, safeStorage, type AuthInfo, type Session, type WebContents } from 'electron'
 import { Blocker, siteName } from './blocker.ts'
 import { Bookmarks } from './bookmarks.ts'
+import { join } from 'node:path'
 import { AgentRunner } from './agent.ts'
+import { PageAsker } from './ask.ts'
+import { ModelSetup } from './setup.ts'
 import { canBeDefault, isDefault, makeDefault } from './default.ts'
 import { History } from './history.ts'
 import { Importer } from './import.ts'
 import { Passwords } from './passwords.ts'
 import { Recovery } from './recovery.ts'
 import { Downloads, webSession, type PermissionHost } from './session.ts'
-import type { AgentInfo, Command, Detail, Engine, ModelInfo, Settings, Visit } from './shared.ts'
+import type { AgentInfo, Command, Detail, Engine, ModelInfo, Settings, TestedModel, Visit } from './shared.ts'
 import { isObject, Store } from './store.ts'
 import { Updater } from './updates.ts'
 import { Window, type SavedWindow, type Tab } from './window.ts'
@@ -29,7 +32,7 @@ const blankDetails: Detail[] = [
 ]
 const iconLimit = 100_000
 
-export type Paths = { data: string; server: string; rate: string; lists: string; icon: string; modelFile?: string }
+export type Paths = { data: string; server: string; rate: string; lists: string; icon: string; modelFile?: string; model?: TestedModel }
 
 export class Browser implements PermissionHost {
   readonly web: Session
@@ -37,6 +40,8 @@ export class Browser implements PermissionHost {
   readonly history: History
   readonly downloads: Downloads
   readonly agent: AgentRunner
+  readonly asker: PageAsker
+  readonly setup: ModelSetup
   readonly updater: Updater
   readonly bookmarks: Bookmarks
   readonly passwords: Passwords
@@ -56,9 +61,10 @@ export class Browser implements PermissionHost {
   #agentSession: Session
   #icons = new Map<string, string>()
   #quitting = false
+  #copied?: string
   #lost: SavedWindow[] = []
 
-  constructor({ data, server, rate, modelFile, lists, icon }: Paths) {
+  constructor({ data, server, rate, modelFile, model, lists, icon }: Paths) {
     this.settings = new Store<Settings>(
       data,
       'settings',
@@ -84,6 +90,8 @@ export class Browser implements PermissionHost {
     this.blocker = new Blocker(lists, (site) => !this.settings.value.blockAds || this.settings.value.unblocked.includes(site), (id) => this.#countBlocked(id))
     this.blocker.watch(this.web)
     this.updater = new Updater(() => this.changed())
+    this.asker = new PageAsker(() => this.changed())
+    this.setup = new ModelSetup(join(data, 'models'), () => this.changed(), (file) => void this.agent.useFile(file), model)
     this.agent = new AgentRunner(this.#agentSession, {
       server,
       rate,
@@ -193,7 +201,7 @@ export class Browser implements PermissionHost {
     const busy =
       status === 'working' || status === 'waiting'
         ? 'The agent is working. Finish or stop its task first.'
-        : this.downloads.busy
+        : this.windows.some(({ downloads }) => downloads.busy) || this.downloads.busy
           ? 'A download is still going. Let it finish or cancel it first.'
           : undefined
     if (busy) return this.updater.hold(busy)
@@ -206,7 +214,13 @@ export class Browser implements PermissionHost {
     this.#sessionStore.set(windows.map((window) => window.save()))
   }
 
+  async #forgetCopied(secret: string) {
+    if (this.#copied === secret) this.#copied = undefined
+    if ((await clipboard.readText()) === secret) clipboard.clear()
+  }
+
   async quit() {
+    if (this.#copied) await this.#forgetCopied(this.#copied).catch(() => {})
     if (this.windows.length) this.saveSession()
     this.#quitting = true
     for (const store of [this.settings, this.#sessionStore, this.#detailStore]) store.flush()
@@ -215,6 +229,8 @@ export class Browser implements PermissionHost {
     this.passwords.flush()
     this.recovery.end()
     this.updater.stop()
+    this.setup.stop()
+    this.asker.closed()
     await this.agent.stopModel()
   }
 
@@ -224,6 +240,7 @@ export class Browser implements PermissionHost {
 
   tabClosed(tab: Tab) {
     this.agent.tabClosed(tab)
+    this.asker.closed(tab.view?.webContents)
   }
 
   agentState(isPrivate: boolean): { agent: AgentInfo; model: ModelInfo } {
@@ -284,12 +301,6 @@ export class Browser implements PermissionHost {
 
   handle(command: Command, window: Window) {
     switch (command.type) {
-      case 'cancelDownload':
-        return this.downloads.cancel(command.id)
-      case 'showDownload': {
-        const path = this.downloads.path(command.id)
-        return path ? shell.showItemInFolder(path) : undefined
-      }
       case 'forgetVisit':
         this.history.forget(command.url)
         return this.changed()
@@ -327,7 +338,8 @@ export class Browser implements PermissionHost {
         const secret = this.passwords.secret(command.id)
         if (!secret) return
         clipboard.writeText(secret)
-        return void setTimeout(async () => (await clipboard.readText()) === secret && clipboard.clear(), 30_000)
+        this.#copied = secret
+        return void setTimeout(() => void this.#forgetCopied(secret), 30_000)
       }
       case 'makeDefault':
         return void makeDefault(this.#icon).then((done) => {
@@ -356,6 +368,12 @@ export class Browser implements PermissionHost {
         return this.changed()
       case 'finishWelcome':
         return this.#save({ welcomed: true })
+      case 'getModel':
+        return void this.setup.download()
+      case 'stopGetModel':
+        return this.setup.stop()
+      case 'stopAsk':
+        return this.asker.stop()
       case 'useAgent':
         if (!command.on) void this.agent.stopModel()
         return this.#save({ agentOn: command.on })

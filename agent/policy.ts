@@ -1,6 +1,8 @@
+import { createHash } from 'node:crypto'
+import { getDomain } from 'tldts-experimental'
 import type { Control, Request } from './driver.ts'
 
-export type Kind = 'site' | 'share' | 'pay' | 'send' | 'post' | 'delete'
+export type Kind = 'site' | 'open' | 'share' | 'pay' | 'send' | 'post' | 'delete'
 
 export type Approval = {
   kind: Kind
@@ -40,9 +42,42 @@ export function riskOf(control: Control): Kind | undefined {
     const at = name.search(pattern)
     if (at < 0) continue
     const short = kind === 'pay' || kind === 'delete' || kind === 'send' ? words <= 6 && name.length <= 40 : at === 0 && words <= 4
-    if (!plainLink || short) return kind
+    if (!plainLink) return kind
+    if (short) return kind === 'pay' || kind === 'delete' ? kind : 'open'
   }
+  if (plainLink && changes(control.target)) return 'open'
   return control.submits && control.method === 'post' ? 'send' : undefined
+}
+
+const changeWord =
+  /^(confirm(ed|ation)?|cancel(led|lation)?|delete|remove|erase|unsubscribe|subscribe|approve|accept|decline|reject|activate|deactivate|disable|verify|revoke|reset|vote|transfer|donate|pay|buy|purchase|log-?out|sign-?out|unlink|disconnect|close-account)$/i
+const changeThai = /ยืนยัน|ยกเลิก|ลบ|อนุมัติ|ยอมรับ|ปฏิเสธ|สมัคร|ลงทะเบียน|ชำระ|จ่าย|โอน|จอง/
+const tokenName = /^(access_?token|token|otp|nonce|ticket|sig|signature|magic|auth|key|code|(confirm(ation)?|verify|verification|activation|reset|invite)_?(code|key|token|id)?)$/i
+const tokenValue = /^(?=.*\d)[\w.~+/=-]{12,}$/
+const tokenPath = /^([0-9a-f]{32,}|eyJ[\w-]+\.[\w-]+\.[\w-]*)$/i
+
+export function changes(address: string): boolean {
+  if (!URL.canParse(address)) return false
+  const { pathname, searchParams } = new URL(address)
+  let path = pathname
+  try {
+    path = decodeURIComponent(pathname)
+  } catch {
+    path = pathname
+  }
+  const acts = (text: string) => {
+    const words = text.replace(/\.\w{2,5}$/, '').replace(/([a-z])([A-Z])/g, '$1-$2').split(/[-_.]/)
+    return changeWord.test(text) || (words.length <= 3 && words.some((word) => changeWord.test(word))) || (text.length <= 40 && changeThai.test(text))
+  }
+  return (
+    path.split('/').some((part) => acts(part) || tokenPath.test(part)) ||
+    [...searchParams].some(
+      ([name, value]) =>
+        (tokenName.test(name) && (tokenValue.test(value) || /^(otp|confirm)/i.test(name))) ||
+        (/^(action|act|do|op|cmd|command|task|mode)$/i.test(name) && acts(value)) ||
+        (changeWord.test(name) && /^(1|true|yes|y|on|\d+)?$/i.test(value)),
+    )
+  )
 }
 
 export const siteOf = (url: string) => {
@@ -53,26 +88,77 @@ export const siteOf = (url: string) => {
   }
 }
 
-const family = (host: string) => {
+export const family = (host: string) => {
   const name = host.replace(/:\d+$/, '')
-  return name.split('.').slice(/\.(com?|net|org|gov|edu|ac|go|in|or|mi)\.[a-z]{2}$/.test(name) ? -3 : -2).join('.')
+  return getDomain(name, { allowPrivateDomains: true }) ?? name
 }
 export const related = (a: string, b: string) => a === b || family(a) === family(b)
 
 const flat = (text: string) => text.toLowerCase().replace(/[\s\-().]+/g, '')
 
-export function detailsIn(text: string, details: Detail[]): Detail[] {
-  const forms = [text]
-  try {
-    forms.push(decodeURIComponent(text.replaceAll('+', ' ')))
-  } catch {
-    forms.push(text)
+const unescape = (text: string) =>
+  text
+    .replaceAll('+', ' ')
+    .replace(/(?:%[0-9a-f]{2})+/gi, (run) => Buffer.from(run.replaceAll('%', ''), 'hex').toString('utf8'))
+    .replace(/\\u([0-9a-f]{4})|&#x([0-9a-f]{1,6});|&#(\d{1,7});/gi, (_, a, b, c) => {
+      const point = c ? Number(c) : parseInt(a ?? b, 16)
+      return point <= 0x10ffff ? String.fromCodePoint(point) : ''
+    })
+
+const mostForms = 20_000
+
+function formsOf(text: string): Set<string> {
+  const forms = new Set([text])
+  let last = [text]
+  for (let depth = 0; depth < 3; depth++) {
+    const next: string[] = []
+    const add = (form: string) => {
+      if (forms.has(form) || forms.size > mostForms) return
+      forms.add(form)
+      next.push(form)
+    }
+    for (const form of last) {
+      add(unescape(form))
+      for (const run of form.match(/(?:[0-9a-f]{2}){4,}/gi) ?? []) add(Buffer.from(run, 'hex').toString('utf8'))
+      for (const run of form.match(/[A-Za-z0-9+/_-]{6,}/g) ?? []) {
+        for (let skip = 0; skip < 4; skip++) {
+          const bytes = Buffer.from(run.slice(skip), 'base64')
+          add(bytes.toString('utf8'))
+          if (bytes.includes(0)) add(bytes.toString('utf16le'))
+        }
+      }
+    }
+    last = next
   }
-  for (const word of text.match(/[A-Za-z0-9+/_-]{8,}={0,2}/g) ?? []) {
-    forms.push(Buffer.from(word.replaceAll('-', '+').replaceAll('_', '/'), 'base64').toString('utf8'))
-  }
-  const hay = forms.map(flat)
-  return details.filter(({ value }) => flat(value).length >= 4 && hay.some((form) => form.includes(flat(value))))
+  return forms
+}
+
+const hashesOf = (value: string) =>
+  [...new Set([value, value.trim().toLowerCase(), flat(value)])].flatMap((text) =>
+    ['md5', 'sha1', 'sha256', 'sha512'].flatMap((name) => {
+      const digest = createHash(name).update(text).digest()
+      return [digest.toString('hex'), flat(digest.toString('base64url').slice(0, 20))]
+    }),
+  )
+
+export function mayCarry(text: string, details: Detail[]): boolean {
+  const forms = formsOf(text)
+  return forms.size > mostForms || detailsIn(text, details, forms).length > 0
+}
+
+export function detailsIn(text: string, details: Detail[], forms = formsOf(text)): Detail[] {
+  const hay = [...forms].map(flat)
+  const all = hay.join('\n').replaceAll('_', '')
+  return details.filter(({ value }) => {
+    const whole = flat(value)
+    if (whole.length < 4) return false
+    const back = [...whole].reverse().join('')
+    const tail = /^\d{9,}$/.test(whole) ? whole.slice(-8) : whole
+    if (hay.some((form) => form.includes(whole) || form.includes(back) || form.includes(tail))) return true
+    const words = value.toLowerCase().split(/\s+/).filter((word) => word.length >= 3)
+    if (words.length > 1 && words.every((word) => hay.some((form) => form.includes(flat(word))))) return true
+    return hashesOf(value).some((hash) => all.includes(hash.replaceAll('_', '')))
+  })
 }
 
 export function redact(text: string, details: Detail[]): string {
@@ -156,6 +242,7 @@ export function grantFor(control: Control): Grant | undefined {
 }
 
 const refuse: Record<Kind, string> = {
+  open: "Don't open",
   site: "Don't open",
   share: "Don't share",
   pay: "Don't pay",
@@ -164,8 +251,9 @@ const refuse: Record<Kind, string> = {
   delete: "Don't delete",
 }
 
-const agree: Record<Kind, string> = { site: 'Allow', share: 'Share', pay: 'Pay', send: 'Send', post: 'Post', delete: 'Delete' }
+const agree: Record<Kind, string> = { site: 'Allow', open: 'Open link', share: 'Share', pay: 'Pay', send: 'Send', post: 'Post', delete: 'Delete' }
 const asks: Record<Kind, (site: string) => string> = {
+  open: (site) => `Open this link on ${site}?`,
   site: (site) => `Let the agent use ${site}?`,
   share: (site) => `Share this with ${site}?`,
   pay: (site) => `Pay ${site}?`,
@@ -174,7 +262,42 @@ const asks: Record<Kind, (site: string) => string> = {
   delete: (site) => `Delete this on ${site}?`,
 }
 
+export function openApproval(address: string, details: Detail[], name = ''): Approval {
+  const site = siteOf(address)
+  const { pathname, search } = new URL(address)
+  return {
+    kind: 'open',
+    site,
+    question: asks.open(site),
+    approve: agree.open,
+    decline: refuse.open,
+    rows: [
+      ...(name ? [['Link', name] as [string, string]] : []),
+      ['Address', redact(pathname + search, details)],
+      ['Why', 'Opening it may change something on the site'],
+    ],
+  }
+}
+
+export function contactApproval(page: string, sites: string[]): Approval {
+  return {
+    kind: 'site',
+    site: page,
+    question: `Let ${page} contact ${sites.length === 1 ? sites[0] : `${sites.length} other sites`}?`,
+    approve: 'Allow',
+    decline: "Don't allow",
+    rows: [
+      ['Sites', ...sites],
+      ['Why', 'Your details were typed in this task, and the page had not contacted this before'],
+    ],
+  }
+}
+
+export const sameThing = ({ kind, site, amount, rows }: Approval) =>
+  kind === 'share' ? `${kind} ${site}` : JSON.stringify([kind, site, kind === 'pay' ? amount : rows.filter(([label]) => !/^(Hidden by the site|Earlier in this task)$/.test(label))])
+
 export function controlApproval(kind: Kind, control: Control, page: string, details: Detail[]): Approval {
+  if (kind === 'open') return openApproval(control.target, details, control.name)
   const site = siteOf(control.submits ? control.target : page)
   const amount = kind === 'pay' ? control.amount || 'Not shown by the site' : undefined
   const rows: Approval['rows'] = [['Button', control.name || 'No label']]

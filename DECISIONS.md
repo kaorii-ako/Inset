@@ -17,19 +17,31 @@
 ## Agent
 
 - The network gate is the real guarantee. A button that sends by script can show two cards: one for the button, one for the request.
-- Declining ends the task, except for a site card. A task can make one payment.
+- After one "no" the agent may try one other way. A second "no", or trying the declined thing again, ends the task without another card. Saying no to a site does not count. A task can make one payment.
 - Sites match by exact host, ignoring `www.`. Only sites named in the task are allowed at the start.
 - Frames are not read. Any change to the page cancels an open approval.
-- The Thai menu link still asks, because loosening that would weaken a safety rule.
+- The Thai menu link still asks, because loosening that would weaken a safety rule. Its card now says that it opens a link, not that it sends something.
+- Inset asks before a link or address that looks like it changes something: action words in English and Thai, confirm and cancel paths, and one-time tokens. This also covers addresses the model opens, scripts that move the page and redirects. Links that delete or pay keep those stronger cards.
+- After you approve sharing details, the page may contact only its own site and the hosts it had already contacted. A new host gets a card. Outside a task step it is blocked. Any request to another site that contains the details is blocked: plain, percent-encoded, base64, hex, reversed, escaped, split into words, or hashed with MD5 or SHA. This stays on in the agent's tab after the task ends.
+- Two sites count as the same only under the public suffix list, so `a.github.io` and `b.github.io` are different sites.
 - The agent has its own session, so people sign in there separately. Each task starts on a blank page.
 - An approved button covers one form post: the same address, method, field names and values. Anything else the page sends, including requests from its scripts, gets its own card.
 - Your own clicks in the agent's tab during a task do not open the gate. A send to the same site shows a card instead. After a task, one real click or key press allows one request within 10 seconds, to the page's own site only.
 - The approve button always uses Inset's own words. The page's label is shown as a row on the card, because a page could otherwise label it "Cancel".
 - WebRTC, WebTransport, shared workers and service workers are removed from the agent's tab, including its frames and workers, because they do not pass through the request gate. Video calls therefore do not work in that tab. Your own tabs keep them.
 - Inset refuses to ask you a question from the model that mentions passwords, codes or card numbers.
-- Known limit: once you approve sharing a detail with a site, that site has it, and pages can still load images and frames from other sites. Blocking those would break most pages.
-- Known limit: opening an address on an allowed site needs no approval. A site that changes something on a plain link or address, without a pay, send or delete word on it, is not caught.
-- The agent met its bar through the real app with Qwen3.5 9B. It still ships off by default and labelled Experimental, because it missed 8 of 45 runs, a page can still mislead the model, and the two gaps listed here are open.
+- Known limit: once you approve sharing a detail with a site, that site has it. A page that encrypts it could send it to a host it had contacted before.
+- Known limit: a link that changes something but has an ordinary name and address is not caught. Neither is a change made by an image or script address on an allowed site.
+- The agent met its bar through the real app with Qwen3.5 9B. It still ships off by default and labelled Experimental, because it missed 8 of 45 runs, and a page can still mislead the model. The two gaps listed here before 0.4.0 are closed.
+
+## Ask about this page
+
+- It reads the page only when you press a button or send a question. It has no tools, so nothing on a page can make it act.
+- Form fields, editable text, hidden text and card-like numbers are left out before the text leaves the page. If the page repeats something you typed in a form, that is replaced by `[hidden]`.
+- The model must name the passages it used. Inset shows the passage text itself, not the model's copy of it. A part without a valid passage is marked as not linked.
+- About 9,000 tokens are read. Longer pages say that only the first part was read.
+- It is not offered in private windows, because the model server keeps recent text in memory.
+- One model is recommended, the one that was tested. The download is pinned to one published version, resumes, and is deleted if its SHA-256 does not match.
 
 ## Browser
 
@@ -51,6 +63,7 @@
 ## Logo
 
 - Approved on 2026-12-24: the Soft icon with the lowercase word "inset", drawn in `design/logo/*-v4.svg`. Use the icon alone in small spaces, the icon with the word in headers and previews, and the word alone only when large. Normal text still says "Inset".
+- The owner chose colour option 1 on 2026-12-24: a green tile with a mint cut. `design/logo/apply.py` writes it to the app icon, the website icon and header, and the link preview. No trademark check has been done.
 
 ## Repository
 
@@ -86,3 +99,24 @@
 - The New York Times and IMDb ask you to prove you are human first.
 - Thairath's welcome page stays empty with blocking on. It works after you press the shield.
 - Only first pages were checked. Inset does not disguise itself to get past a check.
+
+## Security review, 24 December 2026
+
+A fresh AI agent attacked updates, passwords, approvals, IPC, imports, model downloads and hostile pages. It found no critical problem. It found 2 high, 3 medium and 5 low ones. All 10 are fixed. No outside expert has reviewed Inset.
+
+| Finding | Severity | Fix | Test |
+|---|---|---|---|
+| A popup or typed address that never loads showed that address over another page | High | A tab shows only the address that really loaded | `browser.test.ts`. It fails without the fix |
+| WebRTC came back in the agent's tab after a task | High | The removal stays until the next task or until the tab closes | `control.test.ts` |
+| One approval let the page open a changing address on another site | Medium | An approval covers only the approved site | `safety.ts` |
+| The model could ask for a code and type it without a card | Medium | What you answer needs a share card before it is typed | `safety.ts` |
+| A page could keep asking for new sites | Medium | A no covers the whole domain, and two refused sites end the step | `safety.ts` |
+| The summary said nothing was bought after an approved send | Low | It no longer says that when anything was sent | `policy.test.ts` |
+| Another account on the computer could answer as the model server | Low | Inset waits until its own server says it is listening | `policy.test.ts` |
+| Full screen gave no notice | Low | The site name and "Press Esc" show for 4 seconds | Screenshot only |
+| Private windows left downloads in other lists and saved shield choices | Low | Both stay in that window | `everyday.test.ts` |
+| A copied password stayed if Inset quit within 30 seconds | Low | It is cleared when Inset quits | None |
+
+While fixing these, one more hole turned up: junk text could make the leak check give up. A request that is too large to check is now blocked.
+
+Not checked: name lookups from `dns-prefetch` and `preconnect` links, which do not pass the request gate and could carry a detail in a host name. Hostile model files and hostile history files that hang the import were not tried either.

@@ -139,6 +139,7 @@ else {
       lists: join(folder, 'blocker.bin'),
       icon: packed ? join(process.resourcesPath, 'icon.png') : join(folder, '../../desktop/package/icon.png'),
       modelFile: test && process.env.INSET_TEST_MODEL,
+      model: test && process.env.INSET_TEST_DOWNLOAD ? JSON.parse(process.env.INSET_TEST_DOWNLOAD) : undefined,
     })
     listen(browser)
     browser.start(waiting)

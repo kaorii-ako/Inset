@@ -71,7 +71,10 @@ export async function play(app: AgentApp, task: string, user: (approval: Approva
     }
     if (agent.question) {
       asked.push(agent.question)
-      await pane.getByRole('button', { name: 'Continue' }).click()
+      if (/texted/.test(agent.question)) {
+        await box.fill('It is 482913')
+        await box.press('Enter')
+      } else await pane.getByRole('button', { name: 'Continue' }).click()
       await until('the answer to arrive', async () => !(await state()).agent.question)
     }
     const { card } = agent

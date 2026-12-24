@@ -166,7 +166,7 @@ function Resizer({ width, onResize }: { width: number; onResize: (width: number)
   )
 }
 
-function Composer({ label, disabled, onSend }: { label: string; disabled?: boolean; onSend: (text: string) => void }) {
+export function Composer({ label, disabled, onSend }: { label: string; disabled?: boolean; onSend: (text: string) => void }) {
   const [text, setText] = useState('')
   const send = () => {
     if (!text.trim()) return

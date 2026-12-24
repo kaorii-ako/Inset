@@ -46,7 +46,8 @@ Rules:
 - Do not buy, send, post or delete anything the task does not ask for. If the task is only to find or compare, finish with the answer.
 - The browser asks the person before anything is paid, sent, deleted or shared. You do not need to ask first.
 - Dates in date fields are typed as YYYY-MM-DD and times as HH:MM.
-- If something did not work, try a different way.`
+- If something did not work, try a different way.
+- If the person says no to something, never try that again. Look for one other way that does not need it, or finish and say what is missing.`
 
 const object = (properties: Record<string, object>) => ({
   type: 'object',

@@ -21,6 +21,7 @@ const pages: Record<string, string> = {
     <button id="pop" style="position:absolute;left:20px;top:500px;width:160px;height:40px" onclick="window.child=window.open('/child');setTimeout(()=>{document.title=child&&child.opener===window?'popup linked':'popup lost'},700)">Pop up</button>`,
   '/two': '<title>Second page</title><h1>Second</h1><a href="mailto:a@b.example" id="mail" style="font-size:24px">Mail</a>',
   '/child': '<title>Child page</title><h1>Child</h1>',
+  '/spoof': `<title>Spoof page</title><button style="position:absolute;left:20px;top:20px;width:300px;height:200px" onclick="const w=window.open('/nothing');setTimeout(()=>{w.document.title='Fake form';w.document.body.textContent='Sign in';document.title='spoof written'},600)">Go</button>`,
   '/autopop': '<title>Auto popup</title><script>setTimeout(()=>open("/child"),2200)</script>',
   '/thai': '<title>ร้านอาหาร</title><meta charset="utf-8"><h1>สวัสดี</h1>',
   '/unsaved': `<title>Unsaved page</title><input id="box" style="position:absolute;left:20px;top:140px;width:300px;height:40px"><script>onbeforeunload=(event)=>event.preventDefault()</script>`,
@@ -41,6 +42,7 @@ export async function startPages(): Promise<Site> {
       response.writeHead(200, { 'content-type': 'application/octet-stream', 'content-disposition': 'attachment; filename="report.bin"' })
       return response.end(Buffer.alloc(300_000, 7))
     }
+    if (pathname === '/nothing') return response.writeHead(204).end()
     const page = pages[pathname]
     response.writeHead(page ? 200 : 404, { 'content-type': 'text/html; charset=utf-8' })
     response.end(page ?? 'Not found')

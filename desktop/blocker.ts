@@ -25,16 +25,16 @@ export class Blocker {
     return !!this.#engine
   }
 
-  check(url: string, page: string, type: string): { cancel?: true; redirectURL?: string } | undefined {
-    if (!this.#engine || type === 'mainFrame' || !/^(https?|wss?):/.test(url) || !/^https?:/.test(page) || this.#allowed(siteName(page))) return undefined
+  check(url: string, page: string, type: string, allowed = this.#allowed): { cancel?: true; redirectURL?: string } | undefined {
+    if (!this.#engine || type === 'mainFrame' || !/^(https?|wss?):/.test(url) || !/^https?:/.test(page) || allowed(siteName(page))) return undefined
     const { match, redirect } = this.#engine.match(Request.fromRawDetails({ url, sourceUrl: page, type: (kinds[type] ?? type) as 'script' }))
     if (!match && !redirect) return undefined
     return redirect ? { redirectURL: redirect.dataUrl } : { cancel: true }
   }
 
-  watch(web: Session) {
+  watch(web: Session, allowed = this.#allowed) {
     web.webRequest.onBeforeRequest(({ url, webContents, referrer, resourceType }: OnBeforeRequestListenerDetails, callback) => {
-      const result = this.check(url, webContents?.getURL() || referrer, resourceType)
+      const result = this.check(url, webContents?.getURL() || referrer, resourceType, allowed)
       if (result && webContents) this.#blocked(webContents.id)
       callback(result ?? {})
     })

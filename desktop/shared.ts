@@ -64,6 +64,12 @@ const shapes = {
   finishWelcome: {},
   chooseModel: {},
   startModel: {},
+  getModel: {},
+  stopGetModel: {},
+  askPane: { open: 'boolean' },
+  ask: { kind: 'string', text: 'string' },
+  stopAsk: {},
+  showSource: { id: 'number' },
   stopModel: {},
   useAgent: { on: 'boolean' },
   detail: { key: 'string', value: 'string' },
@@ -126,7 +132,7 @@ export type Engine = 'duckduckgo' | 'google' | 'bing' | 'brave'
 
 export type Card = {
   id: number
-  kind: 'site' | 'share' | 'pay' | 'send' | 'post' | 'delete'
+  kind: 'site' | 'open' | 'share' | 'pay' | 'send' | 'post' | 'delete'
   question: string
   approve: string
   decline: string
@@ -159,6 +165,32 @@ export type ModelInfo = {
   memory?: number
   gpuMemory?: number
 }
+export type TestedModel = { name: string; maker: string; license: string; file: string; size: number; sha256: string; url: string }
+export const tested: TestedModel = {
+  name: 'Qwen3.5 9B (Q4_K_M)',
+  maker: 'Alibaba Cloud and packaged by Unsloth',
+  license: 'Apache 2.0',
+  file: 'Qwen3.5-9B-Q4_K_M.gguf',
+  size: 5_680_522_464,
+  sha256: '03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8',
+  url: 'https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/3885219b6810b007914f3a7950a8d1b469d598a5/Qwen3.5-9B-Q4_K_M.gguf',
+}
+export type SetupInfo = {
+  memory: number
+  gpu?: { name: string; memory: number }
+  advice: 'good' | 'slow' | 'weak'
+  state: 'idle' | 'downloading' | 'checking' | 'paused'
+  received: number
+  size: number
+  problem?: string
+}
+const gib = 1024 ** 3
+export const suits = ({ memory, gpu }: Pick<SetupInfo, 'memory' | 'gpu'>): SetupInfo['advice'] =>
+  gpu && gpu.memory >= 7.5 * gib && memory >= 7 * gib ? 'good' : memory >= 14.5 * gib ? 'slow' : 'weak'
+
+export type AskPart = { text: string; sources: { id: number; quote: string }[] }
+export type AskInfo = { status: 'idle' | 'reading' | 'done' | 'failed'; title: string; asked: string; parts: AskPart[]; cut: boolean; problem?: string }
+
 export type Detail = { key: string; label: string; value: string }
 
 export type UpdateInfo = {
@@ -209,6 +241,9 @@ export type State = {
   details: Detail[]
   agent: AgentInfo
   model: ModelInfo
+  setup: SetupInfo
+  askOpen: boolean
+  ask: AskInfo
   update: UpdateInfo
   notice: boolean
   private: boolean

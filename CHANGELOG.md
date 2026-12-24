@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0
+
+- Ask about this page: summarize, explain, translate between Thai and English, or ask a question. Each part links to the text it came from.
+- Model setup: Inset checks your memory and graphics card, recommends one tested model and can download it.
+- The agent asks before it opens links that look like they change something, in English and Thai.
+- After you share details, a page cannot send them to another site, or contact a new site without asking.
+- After you say no, the agent may try one other way. It never asks for the same thing again.
+- Security fixes from a review: false addresses in popups, direct connections after a task, and approvals that covered more than you agreed to.
+- Pages with thousands of images no longer freeze in the agent's tab.
+- A new icon.
+
 ## 0.3.0
 
 - Bookmarks with folders, search and a bar you can hide.

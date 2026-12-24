@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs'
 import { createServer } from 'node:net'
 import type { Think } from './agent.ts'
 
-export type ModelOptions = { server: string; file: string; context?: number; parallel?: number }
+export type ModelOptions = { server: string; file: string; context?: number; parallel?: number; onPort?: (port: number) => Promise<void> }
 
 const guard = '/usr/bin/setpriv'
 const diesWithParent = (server: string) => (existsSync(guard) ? [guard, '--pdeathsig', 'KILL', server] : [server])
@@ -24,6 +24,7 @@ export class LocalModel {
   #url: string
   #key: string
   #log: string
+  #listening = false
   onExit?: () => void
 
   private constructor(process: ChildProcess, url: string, key: string) {
@@ -33,14 +34,16 @@ export class LocalModel {
     this.#log = ''
     const keep = (chunk: Buffer) => {
       this.#log = (this.#log + chunk).slice(-4000)
+      this.#listening ||= new RegExp(`listening on http://(localhost|127\\.0\\.0\\.1):${new URL(url).port}\\b`).test(this.#log)
     }
     process.stdout?.on('data', keep)
     process.stderr?.on('data', keep)
     process.once('exit', () => this.onExit?.())
   }
 
-  static async start({ server, file, context = 16384, parallel = 1 }: ModelOptions): Promise<LocalModel> {
+  static async start({ server, file, context = 16384, parallel = 1, onPort }: ModelOptions): Promise<LocalModel> {
     const port = await freePort()
+    await onPort?.(port)
     const key = randomBytes(32).toString('hex')
     const [command, ...before] = diesWithParent(server)
     const child = spawn(
@@ -63,7 +66,7 @@ export class LocalModel {
     child.once('error', (error) => (failed = error.message))
     for (let waited = 0; waited < 120_000; waited += 250) {
       if (failed || child.exitCode !== null) break
-      const ready = await fetch(`${model.#url}/health`).then((x) => x.ok, () => false)
+      const ready = model.#listening && await fetch(`${model.#url}/health`).then((x) => x.ok, () => false)
       if (ready) return model
       await new Promise((resolve) => setTimeout(resolve, 250))
     }

@@ -59,6 +59,7 @@ const send = (command: Command, ui = inset.ui) => ui.evaluate((value) => window.
 const state = async (ui = inset.ui) => (await ui.evaluate(() => (globalThis as Seen).seen))!
 const start = async (more: string[] = []) => {
   inset = await launch(number, { ...options, args: [...options.args, ...more] })
+  await inset.app.evaluate(({ app }, folder) => app.setPath('downloads', folder), data)
   await watch(inset.ui)
   await send({ type: 'finishWelcome' })
 }
@@ -177,6 +178,13 @@ await check('a private window leaves nothing on disk', async () => {
   await wait(1200)
   inset.shot('private')
   assert.ok(!JSON.stringify((await state()).recent).includes(marker))
+  await send({ type: 'blockHere', on: false }, ui)
+  await until('the shield', async () => !(await state(ui)).blocksHere)
+  await visit(`${site}/${marker}`, `${marker} title`, ui)
+  await page.evaluate(() => Object.assign(document.createElement('a'), { href: 'data:text/plain,hi', download: 'inset-private-test.txt' }).click())
+  await until('the download', async () => (await state(ui)).downloads.length === 1)
+  assert.equal((await state()).downloads.length, 0)
+  assert.deepEqual((await state()).settings.unblocked, [])
   await send({ type: 'closeWindow' }, ui)
   await until('it to close', () => ui.isClosed())
   await wait(800)

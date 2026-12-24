@@ -32,7 +32,6 @@ export class CdpPage {
   async start() {
     await this.#cdp.send('Page.enable')
     await this.#cdp.send('Network.enable')
-    await this.#cdp.send('Network.setBypassServiceWorker', { bypass: true })
   }
 
   #event(method: string, params: Record<string, unknown>) {

@@ -1,3 +1,4 @@
+import type { State } from '../../desktop/shared.ts'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -181,6 +182,8 @@ await check('full screen covers the window and Escape leaves it', async () => {
   await inPage(80, 400)
   const tab = await page(`${site.port}/`)
   await until('full screen', async () => (await tab.evaluate(() => innerWidth)) >= 1430)
+  await wait(400)
+  inset.shot('full-screen')
   key('Escape')
   await until('left full screen', async () => (await tab.evaluate(() => innerWidth)) < 1300)
 })
@@ -196,6 +199,25 @@ await check('a popup you asked for opens and stays linked', async () => {
   await inPage(80, 520)
   await title('Child page')
   await title('popup linked')
+  key('ctrl+w')
+})
+await check('a page that never loads does not lend its address to another page', async () => {
+  const seen = () => inset.ui.evaluate(() => (window as unknown as { seen: State }).seen)
+  await inset.ui.evaluate(() => {
+    window.inset.onState((state) => ((window as unknown as { seen: State }).seen = state))
+    window.inset.send({ type: 'ready' })
+  })
+  await go(`127.0.0.1:${site.port}/spoof`)
+  await title('Spoof page')
+  await go(`127.0.0.1:${site.port}/nothing`)
+  await wait(500)
+  const typed = await seen()
+  assert.match(typed.tabs.find((tab) => tab.id === typed.activeId)!.url, /\/spoof$/)
+  await inPage(100, 100)
+  await title('spoof written')
+  const { tabs, activeId } = await seen()
+  assert.equal(tabs.find((tab) => tab.id === activeId)!.url, 'about:blank')
+  assert.ok(!tabs.some((tab) => tab.url.includes('/nothing')))
   key('ctrl+w')
 })
 await check('a popup you did not ask for is stopped', async () => {

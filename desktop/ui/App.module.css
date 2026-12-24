@@ -250,3 +250,40 @@
 .window [data-on] {
   color: var(--accent);
 }
+
+.answers {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: var(--s2);
+  overflow-y: auto;
+  padding: var(--s2) var(--s4);
+}
+
+.answers h1 {
+  padding: 0;
+}
+
+.part {
+  display: grid;
+  gap: var(--s1);
+  padding: var(--s2) 0;
+  overflow-wrap: anywhere;
+}
+
+.quote {
+  padding: var(--s1) var(--s2);
+  border-left: 2px solid var(--border-strong);
+  color: var(--muted);
+  text-align: left;
+}
+
+.quote:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.progress {
+  width: 100%;
+  accent-color: var(--accent);
+}

@@ -1,15 +1,17 @@
-import { app, BaseWindow, clipboard, dialog, Menu, WebContentsView, type AuthInfo, type Input, type NavigationEntry, type Session, type WebContents } from 'electron'
+import { app, BaseWindow, clipboard, dialog, Menu, shell, WebContentsView, type AuthInfo, type Input, type NavigationEntry, type Session, type WebContents } from 'electron'
 import { join } from 'node:path'
-import { isInternal, newTabUrl, toUrl } from '../src/shell/url.ts'
+import { hostOf, isInternal, newTabUrl, toUrl } from '../src/shell/url.ts'
 import type { Browser } from './browser.ts'
+import { askKinds } from './answer.ts'
 import { keyCommand, type KeyCommand } from './keys.ts'
 import { siteName } from './blocker.ts'
 import { loginSite } from './passwords.ts'
-import { pagePreferences, webPreferences, webSession } from './session.ts'
+import { Downloads, pagePreferences, webPreferences, webSession } from './session.ts'
 import type { Asking, SignIn, Command, PageError, Signal, State, TabInfo } from './shared.ts'
 
 const mac = process.platform === 'darwin'
 const uiUrl = 'inset-ui://app/index.html'
+const fullScreenNoteMs = 4000
 const gestureMs = 1500
 
 export type SavedTab = { url: string; title: string; image?: string; pinned?: boolean; group?: string; entries?: NavigationEntry[]; at?: number }
@@ -60,15 +62,19 @@ export class Window {
   #push?: NodeJS.Immediate
   #sidebarCollapsed: boolean
   agentOpen = false
+  askOpen = false
   #agentWidth: number
 
   readonly private: boolean
+  readonly downloads: Downloads
+  #shields = new Map<string, boolean>()
   readonly web: Session
   #grants = new Set<string>()
 
   constructor(browser: Browser, saved?: Partial<SavedWindow>, isPrivate = false) {
     this.#browser = browser
     this.private = isPrivate
+    this.downloads = isPrivate ? new Downloads(() => this.changed()) : browser.downloads
     this.web = isPrivate ? this.#privateSession() : browser.web
     this.#sidebarCollapsed = saved?.sidebarCollapsed ?? false
     this.#agentWidth = saved?.agentWidth ?? 380
@@ -113,13 +119,18 @@ export class Window {
     return this.tabs.find((tab) => tab.id === this.activeId)
   }
 
+  #blocksOn(site: string) {
+    const { blockAds, unblocked } = this.#browser.settings.value
+    return blockAds && (this.#shields.get(site) ?? !unblocked.includes(site))
+  }
+
   #privateSession(): Session {
     const web = webSession(`private-${nextPrivate++}`, {
       granted: (site, permission) => this.#grants.has(`${site} ${permission}`),
       ask: (contents, site, permission) => this.ask(contents, site, permission),
     })
-    this.#browser.downloads.watch(web)
-    this.#browser.blocker.watch(web)
+    this.downloads.watch(web)
+    this.#browser.blocker.watch(web, (site) => !this.#blocksOn(site))
     return web
   }
 
@@ -188,7 +199,8 @@ export class Window {
 
   state(): State {
     const active = this.active
-    const { settings, history, downloads } = this.#browser
+    const { settings, history } = this.#browser
+    const { downloads } = this
     return {
       ...this.#browser.agentState(this.private),
       tabs: this.tabs.map(({ view, saved, usedAt, going, agent, ...tab }) => {
@@ -210,6 +222,9 @@ export class Window {
       maximized: this.base.isMaximized(),
       sidebarCollapsed: this.#sidebarCollapsed,
       agentOpen: this.agentOpen,
+      askOpen: this.askOpen,
+      ask: this.private ? { status: 'idle', title: '', asked: '', parts: [], cut: false } : this.#browser.asker.info,
+      setup: this.#browser.setup.info,
       agentWidth: this.#agentWidth,
       settings: settings.value,
       details: this.#browser.details,
@@ -230,7 +245,7 @@ export class Window {
       bookmarks: bookmarks.all.length,
       bar: settings.value.bookmarkBar ? bookmarks.all.filter(({ folder }) => !folder).slice(0, 30) : [],
       folders: bookmarks.folders,
-      blocksHere: settings.value.blockAds && !settings.value.unblocked.includes(siteName(page)),
+      blocksHere: this.#blocksOn(siteName(page)),
       logins: settings.value.savePasswords ? passwords.for(page).length : 0,
       passwords: passwords.list,
       passwordsSafe: passwords.safe && !passwords.locked,
@@ -327,7 +342,12 @@ export class Window {
       update({ image: icon && (await this.#browser.favicon(contents.session, icon)) })
     })
     contents.on('did-start-loading', () => update({ loading: true }))
-    contents.on('did-stop-loading', () => update({ loading: false }))
+    const showCommitted = () => {
+      const history = contents.navigationHistory
+      const url = history.getEntryAtIndex(history.getActiveIndex())?.url
+      update({ loading: false, ...(url && !tab.error ? { url } : {}) })
+    }
+    contents.on('did-stop-loading', showCommitted)
     contents.on('did-start-navigation', ({ isMainFrame, isSameDocument, url }) => {
       if (!isMainFrame || isSameDocument) return
       tab.going = url
@@ -394,11 +414,13 @@ export class Window {
         cancelId: 1,
       })
       if (choice === 0) event.preventDefault()
+      else showCommitted()
     })
     contents.on('enter-html-full-screen', () => {
       this.#pageFullScreen = true
       this.base.setFullScreen(true)
       this.layout()
+      this.#sayFullScreen(hostOf(tab.url))
     })
     contents.on('leave-html-full-screen', () => {
       this.#pageFullScreen = false
@@ -415,7 +437,7 @@ export class Window {
       return {
         action: 'allow',
         createWindow: (options) => {
-          const opened = this.#restore({ url, title: url, group: tab.group }, this.tabs.indexOf(tab) + 1)
+          const opened = this.#restore({ url: 'about:blank', title: url, group: tab.group }, this.tabs.indexOf(tab) + 1)
           const child = this.#attach(opened, new WebContentsView({ webContents: (options as { webContents?: WebContents }).webContents }))
           if (disposition !== 'background-tab') this.activate(opened.id)
           return child.webContents
@@ -423,6 +445,20 @@ export class Window {
       }
     })
     return view
+  }
+
+  #sayFullScreen(site: string) {
+    const note = new WebContentsView({ webPreferences: { ...webPreferences, focusOnNavigation: false } })
+    const width = Math.min(560, this.base.getContentBounds().width)
+    note.setBounds({ x: Math.round((this.base.getContentBounds().width - width) / 2), y: 24, width, height: 48 })
+    note.setBorderRadius(9)
+    const text = `${site || 'This page'} is full screen. Press Esc to leave.`.replace(/[&<>]/g, '')
+    void note.webContents.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(`<title>Full screen</title><body style="margin:0;display:grid;place-items:center;height:100vh;background:#141517;color:#ecedee;font:15px system-ui">${text}`)}`)
+    this.base.contentView.addChildView(note)
+    setTimeout(() => {
+      if (!this.base.isDestroyed()) this.base.contentView.removeChildView(note)
+      note.webContents.close()
+    }, fullScreenNoteMs)
   }
 
   needsAttention() {
@@ -435,6 +471,7 @@ export class Window {
     }
     const opened = !this.agentOpen
     this.agentOpen = true
+    this.askOpen = false
     this.changed()
     if (opened) this.signal('focusCard')
     if (!this.base.isFocused()) this.base.flashFrame(true)
@@ -614,6 +651,7 @@ export class Window {
         return this.base.setFullScreen(!this.base.isFullScreen())
       case 'toggleAgent':
         this.agentOpen = !this.agentOpen
+        if (this.agentOpen) this.askOpen = false
         return this.changed()
       case 'toggleSidebar':
         this.#sidebarCollapsed = !this.#sidebarCollapsed
@@ -663,9 +701,16 @@ export class Window {
         return this.#folderMenu(command.folder)
       case 'passwordMenu':
         return this.#passwordMenu()
+      case 'cancelDownload':
+        return this.downloads.cancel(command.id)
+      case 'showDownload': {
+        const path = this.downloads.path(command.id)
+        return path ? shell.showItemInFolder(path) : undefined
+      }
       case 'blockHere':
         if (!active || isInternal(active.url)) return
-        browser.allowSite(active.url, command.on)
+        if (this.private) this.#shields.set(siteName(active.url), command.on)
+        else browser.allowSite(active.url, command.on)
         return this.#reload()
       case 'signIn':
         return this.#signIns.find((ask) => ask.id === command.id)?.answer(command.name, command.password)
@@ -728,8 +773,23 @@ export class Window {
       case 'sidebar':
         this.#sidebarCollapsed = command.collapsed
         return this.changed()
+      case 'askPane':
+        this.askOpen = command.open && !this.private
+        if (this.askOpen) this.agentOpen = false
+        return this.changed()
+      case 'ask': {
+        const tab = this.active
+        const contents = tab?.view?.webContents
+        const { think } = browser.agent
+        const kind = askKinds.find((name) => name === command.kind)
+        if (!kind || !contents || !think || this.private || browser.asker.active || !/^https?:/.test(tab.url)) return
+        return void browser.asker.ask(kind, command.text.trim().slice(0, 1000), contents, think)
+      }
+      case 'showSource':
+        return void browser.asker.show(command.id).then((shown) => shown || this.signal('told', 'That text is no longer on the page.'))
       case 'agentPane':
         this.agentOpen = command.open
+        if (command.open) this.askOpen = false
         this.#agentWidth = Math.min(520, Math.max(320, command.width))
         return this.changed()
       default:

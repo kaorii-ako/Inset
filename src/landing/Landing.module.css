@@ -16,11 +16,6 @@
   height: 64px;
 }
 
-.wordmark {
-  font: var(--type-title);
-  letter-spacing: -0.02em;
-}
-
 .hero {
   max-width: 640px;
   padding: var(--s8) 0;
@@ -40,7 +35,12 @@
   height: 48px;
   padding: 0 var(--s5);
   font: var(--type-title);
+  color: var(--text);
   text-decoration: none;
+}
+
+.cta:first-child {
+  color: var(--bg);
 }
 
 .note {
@@ -84,4 +84,110 @@
   .hero {
     padding: var(--s6) 0 var(--s7);
   }
+}
+
+.page a:not([class]) {
+  color: var(--text);
+  text-underline-offset: 3px;
+}
+
+.page ul,
+.page ol {
+  display: grid;
+  gap: var(--s2);
+  padding-left: 1.2em;
+}
+
+.page ol {
+  list-style: decimal;
+}
+
+.page ul {
+  list-style: disc;
+}
+
+.page code {
+  font-family: var(--mono);
+  font-size: 0.88em;
+  overflow-wrap: anywhere;
+}
+
+.wordmark {
+  color: var(--text);
+}
+
+.wordmark svg {
+  display: block;
+  height: 32px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+}
+
+.shot {
+  grid-column: 1 / -1;
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--r-window);
+}
+
+.demo {
+  display: grid;
+  gap: var(--s4);
+  margin-top: var(--s9);
+}
+
+.demo h2 {
+  font: var(--type-h2);
+  letter-spacing: -0.02em;
+}
+
+.sum {
+  display: block;
+  margin-top: var(--s2);
+}
+
+.section ol + p {
+  margin-top: var(--s4);
+}
+
+.footer {
+  display: flex;
+  gap: var(--s5);
+  padding-top: var(--s9);
+  font: var(--type-small);
+}
+
+.document {
+  display: grid;
+  gap: var(--s4);
+  max-width: 720px;
+  padding: var(--s7) 0;
+}
+
+.document h1 {
+  font: var(--type-h1);
+  letter-spacing: -0.03em;
+}
+
+.document h2 {
+  margin-top: var(--s5);
+  font: var(--type-h2);
+}
+
+.table {
+  overflow-x: auto;
+}
+
+.table th,
+.table td {
+  padding: var(--s2) var(--s4) var(--s2) 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
 }

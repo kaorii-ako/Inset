@@ -14,4 +14,4 @@ createServer(async (request, response) => {
   } catch {
     response.writeHead(500).end()
   }
-}).listen(port, '127.0.0.1')
+}).listen(port, '127.0.0.1', () => console.log(`listening on http://localhost:${port}`))

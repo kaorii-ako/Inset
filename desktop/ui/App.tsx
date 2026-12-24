@@ -1,4 +1,4 @@
-import { Bookmark, Ellipsis, EyeOff, FileText, KeyRound, Shield, ShieldOff, Star, Globe, History as HistoryIcon, Download as DownloadIcon, MousePointerClick, Plus, Settings as SettingsIcon, type LucideIcon } from 'lucide-react'
+import { Bookmark, Ellipsis, MessageCircleQuestionMark, EyeOff, FileText, KeyRound, Shield, ShieldOff, Star, Globe, History as HistoryIcon, Download as DownloadIcon, MousePointerClick, Plus, Settings as SettingsIcon, type LucideIcon } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { AgentPane } from '../../src/agent/AgentPane.tsx'
 import { idle, type Event, type State as Machine } from '../../src/agent/machine.ts'
@@ -16,6 +16,7 @@ import { hostOf, isInternal, newTabUrl, settingsUrl } from '../../src/shell/url.
 import shell from '../../src/App.module.css'
 import type { AgentInfo, State, TabInfo } from '../shared.ts'
 import styles from './App.module.css'
+import { AskPane } from './Ask.tsx'
 import { FindBar, Prompts, UpdateNotice } from './Bars.tsx'
 import { BookmarkBar, BookmarksPage } from './Bookmarks.tsx'
 import { onSignal, onState, send } from './bridge.ts'
@@ -58,9 +59,9 @@ function agentSetup({ model, agent }: State) {
   if (!model.name) {
     return {
       text: 'The agent needs a model.',
-      hint: model.problem ?? 'A model is a .gguf file that runs on this computer. Inset does not include one.',
-      action: 'Choose a model file',
-      onAction: () => send({ type: 'chooseModel' }),
+      hint: model.problem ?? 'A model is one large file that runs on this computer. Inset does not include one.',
+      action: 'Set up a model',
+      onAction: () => send({ type: 'openPage', page: 'settings' }),
     }
   }
   return { text: "The local model isn't running.", hint: model.problem, action: 'Start model', onAction: () => send({ type: 'startModel' }) }
@@ -138,7 +139,7 @@ export function App() {
     if (url === 'inset:history') return <HistoryPage latest={state.recent[0]?.at} />
     if (url === 'inset:bookmarks') return <BookmarksPage count={state.bookmarks} folders={state.folders} />
     if (url === 'inset:downloads') return <DownloadsPage downloads={state.downloads} />
-    if (agent.available && !state.private && !state.settings.welcomed) return <Welcome model={state.model} />
+    if (agent.available && !state.private && !state.settings.welcomed) return <Welcome model={state.model} setup={state.setup} />
     return <NewTab key={tab.id} recent={state.recent.slice(0, 6).map((visit) => ({ ...visit, icon: Globe }))} {...shared} />
   }
 
@@ -198,6 +199,9 @@ export function App() {
                     <IconButton icon={Star} label={state.bookmarked ? 'Remove bookmark' : 'Add bookmark'} data-on={state.bookmarked || undefined} aria-pressed={state.bookmarked} onClick={() => send({ type: 'toggleBookmark' })} />
                   </>
                 )}
+                {agent.available && !state.private && (
+                  <IconButton icon={MessageCircleQuestionMark} label="Ask about this page" aria-pressed={state.askOpen} onClick={() => send({ type: 'askPane', open: !state.askOpen })} />
+                )}
                 <IconButton icon={Ellipsis} label="Menu" aria-haspopup="menu" onClick={() => send({ type: 'appMenu' })} />
               </>
             }
@@ -235,6 +239,7 @@ export function App() {
             >
               {page()}
             </PagePane>
+            {state.askOpen && !state.private && <AskPane state={state} readable={showsPage} />}
             {state.agentOpen && agent.available && (
               <AgentPane
                 state={toMachine(agent)}

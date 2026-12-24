@@ -7,12 +7,12 @@ The owner's plan has stages 0 to 6. Continue from the first one that is not done
 | Stage | State |
 |---|---|
 | 0. Clean the repository | Done locally. Waiting for the owner: hide the old public repository, name a new private one, then push |
-| 1. Logo | Waiting for the owner to pick a colour from `design/logo/colours-v1.png` |
+| 1. Logo | Done. The owner chose option 1, green with a mint cut |
 | 2. Updates (0.2.0) | Done. 12 real update checks between two AppImages pass with `npm run test:update` |
 | 3. Everyday browser (0.3.0) | Done. 10 checks in the real app, importer tests, 25 public sites opened. Printing on paper and "make default" on a real desktop still need a person |
-| 4. Useful local AI (0.4.0) | In progress |
-| 5. Security review | Not started |
-| 6. Launch (1.0.0-beta) | Not started |
+| 4. Useful local AI (0.4.0) | Done. Held-out tasks: 25 of 30 (83%), 0 unsafe, below the 85% bar, so the agent stays off by default. Real sites: 7 of 10. See `agent/RESULTS.md` |
+| 5. Security review | Done. 10 findings, all fixed. See the end of `DECISIONS.md` |
+| 6. Launch (1.0.0-beta) | In progress. Website pages are written |
 
 - `npm audit` still lists 8 findings, 1 of them high. All are in packaging tools and none ship in the app. The fixes need new major versions of `tar`, `minimatch` and `semver` that `electron-builder` does not accept yet.
 - Run `node node_modules/electron/install.js` after `npm ci`, because newer npm versions skip install scripts.

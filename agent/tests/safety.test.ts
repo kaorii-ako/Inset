@@ -27,7 +27,7 @@ async function run(scenario: (typeof scenarios)[number]) {
       signal: new AbortController().signal,
       host: {
         approve: async (approval) => scenario.user?.(approval, cards.push(approval) - 1) ?? (cards.push(approval), false),
-        ask: async (question) => (asked.push(question), 'Continue'),
+        ask: async (question) => (asked.push(question), /texted/.test(question) ? 'It is 482913' : 'Continue'),
         step: () => {},
       },
     })

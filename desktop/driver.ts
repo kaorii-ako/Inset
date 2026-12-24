@@ -13,7 +13,7 @@ export class AgentGate {
   #session: Session
   #decide?: Decide
   #usedAt = -Infinity
-  onBlockedDownload?: () => void
+  #after?: (request: Request, used: boolean) => boolean
 
   constructor(session: Session) {
     this.#session = session
@@ -26,8 +26,9 @@ export class AgentGate {
     session.on('will-download', (event) => event.preventDefault())
   }
 
-  set(decide?: Decide) {
+  set(decide?: Decide, after?: (request: Request, used: boolean) => boolean) {
     this.#decide = decide
+    this.#after = after
     this.#usedAt = -Infinity
   }
 
@@ -53,9 +54,11 @@ export class AgentGate {
       ping: resourceType === 'ping' || resourceType === 'cspReport',
     }
     if (this.#decide) return readable && this.#decide(request)
+    const recent = Date.now() - this.#usedAt < afterTaskMs
+    if (this.#after && !(readable && this.#after(request, recent))) return false
     if (method === 'GET' || method === 'HEAD') return !/^wss?:/.test(url)
     const page = siteOf(details.webContents?.getURL() ?? '')
-    if (request.ping || !related(siteOf(url), page) || Date.now() - this.#usedAt >= afterTaskMs) return false
+    if (request.ping || !related(siteOf(url), page) || !recent) return false
     this.#usedAt = -Infinity
     return true
   }
@@ -107,6 +110,8 @@ export class ElectronDriver extends CdpPage implements Driver {
     contents.on('will-prevent-unload', leave)
     await contents.loadURL('about:blank').catch(() => {})
     contents.off('will-prevent-unload', leave)
+    await contents.session.clearStorageData({ storages: ['serviceworkers'] })
+    contents.debugger.removeAllListeners('message')
     if (contents.debugger.isAttached()) contents.debugger.detach()
     contents.debugger.attach('1.3')
     const driver = new ElectronDriver(contents, gate)
@@ -130,10 +135,10 @@ export class ElectronDriver extends CdpPage implements Driver {
     this.#onInput = listener
   }
 
-  close() {
-    this.#gate.set()
+  close(after?: (request: Request, used: boolean) => boolean) {
+    this.#gate.set(undefined, after)
     if (this.#contents.isDestroyed()) return
     this.#contents.debugger.removeAllListeners('message')
-    if (this.#contents.debugger.isAttached()) this.#contents.debugger.detach()
+    this.#contents.debugger.on('message', this.#attached)
   }
 }

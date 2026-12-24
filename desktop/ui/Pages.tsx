@@ -3,9 +3,10 @@ import { useEffect, useState } from 'react'
 import { Button } from '../../src/components/Button.tsx'
 import { IconButton } from '../../src/components/IconButton.tsx'
 import settings from '../../src/screens/Settings.module.css'
-import type { Download, ModelInfo, PageError, Visit } from '../shared.ts'
+import type { Download, ModelInfo, PageError, SetupInfo, Visit } from '../shared.ts'
 import styles from './App.module.css'
 import { history, send } from './bridge.ts'
+import { ModelSetup } from './ModelSetup.tsx'
 
 export const size = (bytes = 0) =>
   bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : bytes >= 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.ceil(bytes / 1e3)} KB`
@@ -122,20 +123,19 @@ export function ErrorPage({ host, error }: { host: string; error: PageError }) {
   )
 }
 
-export function Welcome({ model }: { model: ModelInfo }) {
+export function Welcome({ model, setup }: { model: ModelInfo; setup: SetupInfo }) {
   return (
     <div className={styles.error}>
       <h1>Welcome to Inset</h1>
       <p>
-        Inset is a browser with an agent that can do web tasks for you. The agent needs a model: one large file that
-        does its thinking on this computer.
+        Inset is a browser with AI that runs on this computer. It can answer questions about a page, and it has an
+        experimental agent that does web tasks. Both need a model: one large file that Inset does not include.
       </p>
       <p>
-        Inset doesn't include a model. If you have a .gguf file, choose it now. You can also skip this and use Inset as
-        a normal browser.
+        Download the recommended model, choose a .gguf file you have, or skip this and use Inset as a normal browser.
       </p>
       <p>The agent is an experiment and doesn't finish every task. It stays off until you turn it on in Settings.</p>
-      <p>Inset was tested with Qwen3.5 9B (Q4_K_M, 5.7 GB) on graphics cards with 8 GB and 16 GB of memory.</p>
+      {!model.name && <ModelSetup setup={setup} />}
       {model.problem && (
         <p role="alert" className={styles.problem}>
           {model.problem}
@@ -153,7 +153,7 @@ export function Welcome({ model }: { model: ModelInfo }) {
         ) : (
           <>
             <Button variant="primary" onClick={() => send({ type: 'chooseModel' })}>
-              Choose a model file
+              Choose a file
             </Button>
             <Button onClick={() => send({ type: 'finishWelcome' })}>Skip</Button>
           </>

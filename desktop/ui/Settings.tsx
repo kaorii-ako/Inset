@@ -6,6 +6,7 @@ import type { Detail, Engine, State, Theme, UpdateInfo } from '../shared.ts'
 import styles from './App.module.css'
 import { send } from './bridge.ts'
 import { EverydaySettings } from './Everyday.tsx'
+import { ModelSetup } from './ModelSetup.tsx'
 import { size } from './Pages.tsx'
 
 const themes: [Theme, string][] = [
@@ -49,7 +50,8 @@ export function Settings({ state }: { state: State }) {
 
       {agent.available && (
         <Section title="Model">
-          <p className={settings.line}>The agent uses a model that runs on this computer. It is never sent anywhere.</p>
+          <p className={settings.line}>The agent and “Ask about this page” use a model that runs on this computer. Pages and questions are never sent anywhere for this.</p>
+          {(!model.name || state.setup.state !== 'idle') && <ModelSetup setup={state.setup} />}
           {model.name && (
             <dl>
               <Fact name="Name" value={model.name} />
@@ -66,12 +68,12 @@ export function Settings({ state }: { state: State }) {
                     ? 'Stopping it interrupts the current task.'
                     : model.name
                       ? model.file
-                      : 'Choose a .gguf file to use the agent.')}
+                      : 'Or choose a .gguf file you already have.')}
             </p>
             <span className={styles.buttons} data-inline>
               <Button onClick={() => send({ type: 'chooseModel' })}>{model.name ? 'Change' : 'Choose file'}</Button>
               {model.name && (
-                <Button disabled={!agent.on} onClick={() => send({ type: running || model.state === 'starting' ? 'stopModel' : 'startModel' })}>
+                <Button onClick={() => send({ type: running || model.state === 'starting' ? 'stopModel' : 'startModel' })}>
                   {running || model.state === 'starting' ? 'Stop model' : 'Start model'}
                 </Button>
               )}

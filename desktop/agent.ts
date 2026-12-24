@@ -72,6 +72,10 @@ export class AgentRunner {
     return { ...this.#info, available: true, on: this.#hooks.settings().agentOn, rate: this.#hooks.rate, tabId: this.#tab?.id }
   }
 
+  get think() {
+    return this.active ? undefined : this.#model?.think
+  }
+
   get model() {
     return this.#modelInfo
   }
@@ -201,7 +205,7 @@ export class AgentRunner {
       const { status, answer, reason, approved } = await this.#agent.run()
       if (stop.signal.aborted) return
       const facts = truth(approved)
-      this.#finish(status, [answer || (reason && `${reason}.`), facts].filter(Boolean).join(' '))
+      this.#finish(status, [reason && `${reason}.`, answer, facts].filter(Boolean).join(' '))
     } catch (error) {
       if (!stop.signal.aborted) this.#finish('failed', error instanceof Error ? error.message : String(error))
     }
@@ -222,7 +226,8 @@ export class AgentRunner {
 
   #finish(status: AgentInfo['status'], result: string) {
     this.#stop?.abort()
-    this.#driver?.close()
+    const agent = this.#agent
+    this.#driver?.close(agent && ((request, used) => agent.allowsAfter(request, used)))
     this.#driver = undefined
     this.#agent = undefined
     this.#decide = undefined
