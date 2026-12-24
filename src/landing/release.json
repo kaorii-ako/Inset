@@ -1,6 +1,6 @@
 {
-  "version": "0.4.0",
-  "size": 140378601,
-  "sha256": "a32f82c41a97671759f52fd38998b709ad2961e36ed2e2da5c768ce0cc7aa8d5",
-  "url": "https://github.com/kaorii-ako/inset-releases/releases/download/v0.4.0/Inset-0.4.0-x64.AppImage"
+  "version": "1.0.0-beta",
+  "size": 140378503,
+  "sha256": "ef08feb29053e0157027ae7abcd7dbecd71336051e38f61429f4172e8d98a8df",
+  "url": "https://github.com/kaorii-ako/inset-releases/releases/download/v1.0.0-beta/Inset-1.0.0-beta-x64.AppImage"
 }

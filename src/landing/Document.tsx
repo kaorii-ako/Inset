@@ -24,6 +24,7 @@ function block(text: string, key: number): ReactNode {
     return <Tag key={key}>{inline(heading[2]!)}</Tag>
   }
   const lines = text.split('\n')
+  if (text.startsWith('1. ')) return <ol key={key}>{lines.map((line) => <li key={line}>{inline(line.replace(/^\d+\. /, ''))}</li>)}</ol>
   if (text.startsWith('- ')) return <ul key={key}>{text.slice(2).split(/\n- /).map((item) => <li key={item}>{inline(item)}</li>)}</ul>
   if (text.startsWith('|')) {
     const [head = '', , ...rows] = lines

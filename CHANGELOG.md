@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0-beta
+
+- The first public beta, for 64-bit Linux. It brings together everything from 0.1.0 to 0.4.0.
+- A new website with real screenshots, the checksum, the known limits, and pages for privacy, security and changes.
+- "Make default" now works on GNOME, and the menu entry keeps its icon.
+- The agent stays off until you turn it on. It finished 25 of 30 new tasks (83%), and our bar for turning it on by default is 85%.
+- No outside expert has reviewed Inset. Do not use the agent for anything you cannot undo.
+
 ## 0.4.0
 
 - Ask about this page: summarize, explain, translate between Thai and English, or ask a question. Each part links to the text it came from.

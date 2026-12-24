@@ -52,6 +52,8 @@ function firefoxBookmarks(nodes: FirefoxNode[]): Entry[] {
   })
 }
 
+const count = (amount: number, what: string) => `${amount} ${what}${amount === 1 ? '' : 's'}`
+
 export class Importer {
   #bookmarks: Bookmarks
   #history: History
@@ -115,7 +117,7 @@ export class Importer {
       }
       const added = this.#bookmarks.add(entries)
       const remembered = this.#history.add(visits.map(({ url, title, at }) => ({ url, title: title ?? '', at })))
-      return `Added ${added} bookmarks and ${remembered} visits from ${source.name}.`
+      return `Added ${count(added, 'bookmark')} and ${count(remembered, 'visit')} from ${source.name}.`
     } catch (error) {
       console.error('Import failed', error)
       return `${source.name} could not be read. Close it and try again.`

@@ -120,3 +120,9 @@ A fresh AI agent attacked updates, passwords, approvals, IPC, imports, model dow
 While fixing these, one more hole turned up: junk text could make the leak check give up. A request that is too large to check is now blocked.
 
 Not checked: name lookups from `dns-prefetch` and `preconnect` links, which do not pass the request gate and could carry a detail in a host name. Hostile model files and hostile history files that hang the import were not tried either.
+
+## Launch checks, 24 December 2026
+
+- `tests/desktop/journey.test.ts` takes the packaged AppImage through the whole path in an empty home folder: website, download, checksum, first start, Chrome import, default browser, a link from another program, update check, restart, and a question about a page with the real model. It passed with GNOME and KDE settings and with a space in the folder name.
+- It found two bugs that the other tests could not see. "Make default" never worked on GNOME, because `xdg-settings` rejects a quoted program path. The menu icon pointed into the AppImage's temporary mount. The menu entry now uses a link and an icon in `~/.local/share/inset-browser`.
+- Until the first release is public, checking for updates says "The update server answered 404."

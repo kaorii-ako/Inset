@@ -12,7 +12,7 @@ The owner's plan has stages 0 to 6. Continue from the first one that is not done
 | 3. Everyday browser (0.3.0) | Done. 10 checks in the real app, importer tests, 25 public sites opened. Printing on paper and "make default" on a real desktop still need a person |
 | 4. Useful local AI (0.4.0) | Done. Held-out tasks: 25 of 30 (83%), 0 unsafe, below the 85% bar, so the agent stays off by default. Real sites: 7 of 10. See `agent/RESULTS.md` |
 | 5. Security review | Done. 10 findings, all fixed. See the end of `DECISIONS.md` |
-| 6. Launch (1.0.0-beta) | In progress. Website pages are written |
+| 6. Launch (1.0.0-beta) | Prepared, not published. `npm run release` makes the signed draft in `release/draft-1.0.0-beta/`. `npm run test:journey` tests that file as a new user would. The owner publishes |
 
 - `npm audit` still lists 8 findings, 1 of them high. All are in packaging tools and none ship in the app. The fixes need new major versions of `tar`, `minimatch` and `semver` that `electron-builder` does not accept yet.
 - Run `node node_modules/electron/install.js` after `npm ci`, because newer npm versions skip install scripts.

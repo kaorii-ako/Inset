@@ -47,7 +47,7 @@ export function Landing() {
           </a>
         </div>
         <p className={styles.note}>
-          Version {version}, a beta. AppImage, {Math.round(size / 1e6)} MB. No account needed.
+          Version {version}. AppImage, {Math.round(size / 1e6)} MB. No account needed.
         </p>
       </div>
       {sections.map(({ title, text, image }) => (

@@ -44,7 +44,7 @@ const visits = new History(new Store<Visit[]>(data, 'history', [], Array.isArray
 const importer = new Importer(bookmarks, visits, home)
 assert.deepEqual(importer.sources().map(({ name }) => name), ['Chrome', 'Zen'])
 const before = readFileSync(join(zen, 'places.sqlite'))
-assert.equal(importer.run(chrome), 'Added 4 bookmarks and 1 visits from Chrome.')
+assert.equal(importer.run(chrome), 'Added 4 bookmarks and 1 visit from Chrome.')
 assert.equal(importer.run(zen), 'Added 3 bookmarks and 2 visits from Zen.')
 assert.equal(importer.run(zen), 'Added 0 bookmarks and 0 visits from Zen.')
 assert.equal(importer.run('/etc'), 'That browser was not found.')

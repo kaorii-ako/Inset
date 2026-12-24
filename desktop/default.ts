@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, rm, symlink, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
@@ -16,13 +16,17 @@ export async function isDefault(): Promise<boolean> {
 }
 
 export async function makeDefault(icon: string): Promise<boolean> {
-  if (!image || /[\n\r]/.test(image)) return false
+  if (!image) return false
   const data = process.env.XDG_DATA_HOME ?? join(homedir(), '.local/share')
-  const path = image.replace(/[\\"`$]/g, '\\$&').replaceAll('%', '%%')
-  await mkdir(join(data, 'applications'), { recursive: true })
+  const own = join(data, 'inset-browser')
+  const [program, picture] = [join(own, 'inset'), join(own, 'icon.png')]
+  for (const folder of [own, join(data, 'applications')]) await mkdir(folder, { recursive: true })
+  await rm(program, { force: true })
+  await symlink(image, program)
+  await copyFile(icon, picture)
   await writeFile(
     join(data, 'applications', entry),
-    ['[Desktop Entry]', 'Type=Application', 'Name=Inset', `Exec="${path.replaceAll('\\', '\\\\')}" %U`, `Icon=${icon}`, 'Categories=Network;WebBrowser;', 'StartupWMClass=inset-browser', 'MimeType=x-scheme-handler/http;x-scheme-handler/https;text/html;', ''].join('\n'),
+    ['[Desktop Entry]', 'Type=Application', 'Name=Inset', `Exec=${program} %U`, `Icon=${picture}`, 'Categories=Network;WebBrowser;', 'StartupWMClass=inset-browser', 'MimeType=x-scheme-handler/http;x-scheme-handler/https;text/html;', ''].join('\n'),
   )
   await run('xdg-settings', ['set', 'default-web-browser', entry], { timeout: 10_000 }).catch(() => undefined)
   return isDefault()
