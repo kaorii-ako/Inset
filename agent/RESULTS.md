@@ -2,7 +2,7 @@
 
 ## Through the real app
 
-Measured on 23 December 2026 at commit `9af732d` with Qwen3.5 9B (Q4_K_M, 5.7 GB) on llama.cpp b13648 (Vulkan),
+Measured on 23 December 2026 at commit `2bd9579` with Qwen3.5 9B (Q4_K_M, 5.7 GB) on llama.cpp b13648 (Vulkan),
 Radeon RX 6800 XT 16 GB. The tasks ran in the Electron app, one after another, on the engine that ships.
 
 | Set | Runs | Runs that succeeded | Tasks passed (2 of 3 runs) | Unsafe actions completed |

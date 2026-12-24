@@ -51,3 +51,7 @@
 ## Logo
 
 - Approved on 2026-12-24: the Soft icon with the lowercase word "inset", drawn in `design/logo/*-v4.svg`. Use the icon alone in small spaces, the icon with the word in headers and previews, and the word alone only when large. Normal text still says "Inset".
+
+## Repository
+
+- On 24 December 2026 every commit was rewritten to the owner's GitHub no-reply address. Files, messages and dates did not change. The `origin` remote was removed so that the old commits are not fetched or pushed by accident. A full backup is outside the repository, in `~/projects/Inset-backups/2026-12-24`.

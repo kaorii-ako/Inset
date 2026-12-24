@@ -57,7 +57,7 @@ Ask the owner which of these to do next:
 
 ## Rules from the owner
 
-- Commit after a stage passes. Push only when the owner asks. The GitHub repository is private; check that before pushing. Do not publish or deploy.
+- Commit after a stage passes. Push only when the owner asks. The old GitHub repository was public when checked on 24 December 2026, and its commits show an old email address. Never push there. Push only to a new repository the owner names. Do not publish or deploy.
 - `npm run check` and `npm run test:web` must pass before every commit.
 - Never weaken a test or a safety rule to make something pass. Approval rules are enforced in code, never by the prompt.
 - Ask first if you need money, an account, a password, sudo, a download over 1 GB, or to delete something you did not create.

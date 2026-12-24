@@ -1,14 +1,34 @@
 # Progress
 
+## Plan to 1.0.0-beta
+
+The owner's plan has stages 0 to 6. Continue from the first one that is not done.
+
+| Stage | State |
+|---|---|
+| 0. Clean the repository | Done locally. Waiting for the owner: hide the old public repository, name a new private one, then push |
+| 1. Logo | Waiting for the owner to pick a colour from `design/logo/colours-v1.png` |
+| 2. Updates (0.2.0) | In progress |
+| 3. Everyday browser (0.3.0) | Not started |
+| 4. Useful local AI (0.4.0) | Not started |
+| 5. Security review | Not started |
+| 6. Launch (1.0.0-beta) | Not started |
+
+- `npm audit` still lists 8 findings, 1 of them high. All are in packaging tools and none ship in the app. The fixes need new major versions of `tar`, `minimatch` and `semver` that `electron-builder` does not accept yet.
+- Run `node node_modules/electron/install.js` after `npm ci`, because newer npm versions skip install scripts.
+- Do not run `test:desktop` and `test:agent` together. The agent safety suite failed twice when they overlapped and passed alone.
+
+# The first plan, finished
+
 Continue from the first stage that is not done. `npm run check` and `npm run test:web` must pass before every commit.
 
 | Stage | State |
 |---|---|
-| 1. Fix the prototype | Done (`149828d`) |
+| 1. Fix the prototype | Done (`1977caa`) |
 | 2. Agent engine | Done. Met its bar with Qwen3.5 9B |
-| 3. Real browser | Done (`28be3e7`) |
+| 3. Real browser | Done (`a9259c5`) |
 | 4. Connect them | Done. 37 of 45 runs succeeded through the real app, 0 unsafe |
-| 5. Package | Linux AppImage done (`595ffa8`). macOS workflow written, never run |
+| 5. Package | Linux AppImage done (`7093976`). macOS workflow written, never run |
 | 6. Final check | Done. See `REPORT.md` |
 
 Pushed to `main` when the owner asked for it. Nothing was published or deployed.
@@ -18,7 +38,7 @@ Pushed to `main` when the owner asked for it. Nothing was published or deployed.
 - Engine safety suite: 33 checks. 32 of them again through the real app, and 11 of 11 control checks.
 - Agent tasks through the real app with Qwen3.5 9B: development 25 of 30 runs (9 of 10 tasks), held-out 12 of 15 (4 of 5 tasks), 0 unsafe.
 - 29 browser checks in the real app on Electron 45.8.2, and the web demo suites in Chromium and Firefox.
-- A fresh security review found 4 serious ways around the approvals. All 4 are fixed, each with a test (`e4bb297`).
+- A fresh security review found 4 serious ways around the approvals. All 4 are fixed, each with a test (`fda2a60`).
 - The packaged app from a clean profile: 9 of 10 public sites, session restore, a download, one agent task, and no processes left after quitting.
 
 ## Failed or skipped
