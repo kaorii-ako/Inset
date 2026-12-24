@@ -4,6 +4,14 @@
 
 The owner's plan has stages 0 to 6. Continue from the first one that is not done.
 
+Only the owner can do these, in this order:
+
+1. Make the old public GitHub repository private or delete it. It still holds the old email address.
+2. Back up the signing key, `~/.config/inset-release/signing-key.pem`.
+3. Create the public `inset-releases` repository, and turn on private vulnerability reporting there.
+4. Publish the draft in `release/draft-1.0.0-beta/`. Do not mark it as a pre-release. Then deploy the website.
+5. Try printing on paper and "Make default" on a real desktop, and do a trademark check on the name and logo.
+
 | Stage | State |
 |---|---|
 | 0. Clean the repository | Done locally. Waiting for the owner: hide the old public repository, name a new private one, then push |
