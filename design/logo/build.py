@@ -28,18 +28,22 @@ def word(text, x, baseline, scale, tight=-12):
     return ''.join(out), x
 
 
+TILE = 'M72 16H184A56 56 0 0 1 240 72V184A56 56 0 0 1 184 240H72A56 56 0 0 1 16 184V72A56 56 0 0 1 72 16Z'
+SOFT = 'M48 72A24 24 0 0 1 72 48H208L176 80H80V176L48 208Z'
+
+
+def cut(shape):
+    return f'<path fill-rule="evenodd" d="{TILE}{shape}"/>'
+
+
 MARKS = {
-    'b': ('B', 'Recess', 'The one you liked, for comparison.',
-          '<path d="M64 16H240L184 72H92A20 20 0 0 0 72 92V184L16 240V64A48 48 0 0 1 64 16Z"/>'
-          '<path d="M96 96H240V192A48 48 0 0 1 192 240H96Z"/>'),
-    'b1': ('B1', 'Nested', 'Same parts, calmer. Square ends, and every corner curve shares one centre.',
-           '<path d="M96 16H240V56H96A40 40 0 0 0 56 96V240H16V96A80 80 0 0 1 96 16Z"/>'
-           '<path d="M96 76H240V160A80 80 0 0 1 160 240H76V96A20 20 0 0 1 96 76Z"/>'),
-    'b2': ('B2', 'Cut in', 'One solid tile with the recess cut into it, like a shadow on its top and left.',
+    'b2': ('B2', 'Cut in', 'The last version, for comparison.',
            '<path fill-rule="evenodd" d="M64 16H192A48 48 0 0 1 240 64V192A48 48 0 0 1 192 240H64A48 48 0 0 1 16 192V64A48 48 0 0 1 64 16Z'
            'M56 56V200L96 160V96H160L200 56Z"/>'),
-    'b3': ('B3', 'Round', 'The page becomes a circle, held by a curved edge.',
-           '<path d="M160 16H240V60H160A100 100 0 0 0 60 160V240H16V160A144 144 0 0 1 160 16Z"/><circle cx="160" cy="160" r="80"/>'),
+    'd1': ('D1', 'Sharp', 'A wider recess with longer, thinner arms, so it reads less like a letter.',
+           cut('M48 48H208L176 80H80V176L48 208Z')),
+    'd2': ('D2', 'Soft', 'The same, with the inner corner rounded to follow the tile.', cut(SOFT)),
+    'd3': ('D3', 'With page', 'The page is back, sitting inside the recess.', cut(SOFT + 'M96 96H208V184A24 24 0 0 1 184 208H96Z')),
 }
 
 
@@ -51,9 +55,9 @@ def save(name, body, w=256):
     (HERE / name).write_text(svg(body, w))
 
 
-VERSION = 'v2'
+VERSION = 'v3'
 for key, (_, _, _, mark) in MARKS.items():
-    if key != 'b':
+    if key != 'b2':
         text, x = word('Inset', 290, 205, 0.27)
         save(f'{key}-symbol-{VERSION}.svg', mark)
         save(f'{key}-lockup-{VERSION}.svg', mark + text, round(x + 12))
@@ -97,17 +101,17 @@ def both(*stops):
     return ''.join(span(a, b, -11, b - a) + rise(a, b, 266, b - a) for a, b in pairs)
 
 
+CORNERS = ''.join(ring(x, y, 56) for x in (72, 184) for y in (72, 184))
+AXES = f'<path d="M248 8L8 248M-4 -4L260 260" {DASH}'
 GUIDES = {
-    'b': (rules((16, 72, 96, 240), (16, 72, 96, 240)) + f'<path d="M248 8L8 248M-4 -4L260 260" {DASH}' + ring(64, 64, 48) + ring(192, 192, 48) + ring(92, 92, 20),
-          both(16, 72, 96, 240) + note(50, 58, 'r 48') + note(192, 196, 'r 48') + note(212, 60, '45°')),
-    'b1': (rules((16, 56, 76, 240), (16, 56, 76, 240)) + f'<path d="M-4 -4L260 260" {DASH}' + ring(96, 96, 80) + ring(96, 96, 40) + ring(96, 96, 20) + ring(160, 160, 80),
-           both(16, 56, 76, 240) + note(96, 99, 'r 80, 40, 20') + note(176, 190, 'r 80')),
-    'b2': (rules((16, 56, 96, 200, 240), (16, 56, 96, 200, 240)) + f'<path d="M248 8L8 248M-4 -4L260 260" {DASH}'
-           + ''.join(ring(x, y, 48) for x in (64, 192) for y in (64, 192)),
+    'b2': (rules((16, 56, 96, 200, 240), (16, 56, 96, 200, 240)) + AXES + ''.join(ring(x, y, 48) for x in (64, 192) for y in (64, 192)),
            both(16, 56, 96, 200, 240) + note(192, 196, 'r 48') + note(192, 84, '45°')),
-    'b3': (rules((16, 60, 80, 240), (16, 60, 80, 240)) + f'<path d="M-4 -4L260 260M160 -6V262M-6 160H262" {DASH}' + ring(160, 160, 80)
-           + '<path d="M16 160A144 144 0 0 1 160 16M60 160A100 100 0 0 1 160 60"/>',
-           both(16, 60, 80, 240) + note(160, 156, 'r 80, 100, 144')),
+    'd1': (rules((16, 48, 80, 208, 240), (16, 48, 80, 208, 240)) + AXES + CORNERS,
+           both(16, 48, 80, 208, 240) + note(184, 188, 'r 56') + note(204, 72, '45°')),
+    'd2': (rules((16, 48, 80, 208, 240), (16, 48, 80, 208, 240)) + AXES + CORNERS + ring(72, 72, 24),
+           both(16, 48, 80, 208, 240) + note(184, 188, 'r 56') + note(72, 75, 'r 56, 24') + note(204, 72, '45°')),
+    'd3': (rules((16, 48, 80, 96, 208, 240), (16, 48, 80, 96, 208, 240)) + AXES + CORNERS + ring(72, 72, 24) + ring(184, 184, 24),
+           both(16, 48, 80, 96, 208, 240) + note(184, 188, 'r 56, 24') + note(72, 75, 'r 56, 24') + note(204, 72, '45°')),
 }
 
 
