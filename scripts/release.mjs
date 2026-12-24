@@ -17,7 +17,8 @@ const suite = (name) =>
     const child = spawn('npm', ['run', '-s', name], { stdio: ['ignore', 'pipe', 'pipe'] })
     for (const stream of [child.stdout, child.stderr]) stream.on('data', (text) => (log += text))
     child.on('close', (code) => {
-      console.log(`${code ? 'FAILED' : 'ok'} ${name}${code ? `\n${log.slice(-4000)}` : ''}`)
+      writeFileSync(`out/release-${name.replace(':', '-')}.log`, log)
+      console.log(code ? `FAILED ${name}\n${log.split('\n').filter((line) => /FAIL|TIMED|Error/.test(line)).join('\n').slice(0, 3000)}` : `ok ${name}`)
       done(code === 0)
     })
   })

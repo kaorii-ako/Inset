@@ -11,6 +11,7 @@ export async function start(name,tag=''){
   const prof=`${root}/profile-${name}${tag}`; mkdirSync(prof,{recursive:true})
   writeFileSync(prof+'/user.js',['browser.shell.checkDefaultBrowser','app.update.enabled','datareporting.policy.dataSubmissionEnabled','toolkit.telemetry.enabled','browser.aboutwelcome.enabled','zen.welcome-screen.seen'].map(k=>`user_pref("${k}", ${k.includes('seen')});`).join('\n'))
   const proc=spawn(cmd,[...pre,'--headless','--no-remote','--profile',prof,`--remote-debugging-port=${port}`],{stdio:'ignore',env:{...process.env,MOZ_REMOTE_ALLOW_SYSTEM_ACCESS:'1',MOZ_HEADLESS_WIDTH:'1440',MOZ_HEADLESS_HEIGHT:'1000'}})
+  const gone=new Promise(r=>proc.once('exit',r));process.on('exit',()=>proc.kill('SIGKILL'));process.once('SIGTERM',()=>process.exit(1))
   let ws; for(let i=0;i<120&&!ws;i++){await new Promise(r=>setTimeout(r,250));ws=await new Promise(r=>{const w=new WebSocket(`ws://127.0.0.1:${port}/session`);w.onopen=()=>r(w);w.onerror=()=>r()})}
   if(!ws)throw new Error(name+' did not open a debugging port')
   let id=0;const wait=new Map();const logs=[]
@@ -18,7 +19,7 @@ export async function start(name,tag=''){
   const cmdSend=(method,params={})=>new Promise((a,b)=>{wait.set(++id,[a,b]);ws.send(JSON.stringify({id,method,params}))})
   const s=await cmdSend('session.new',{capabilities:{}})
   await cmdSend('session.subscribe',{events:['log.entryAdded']})
-  const quit=async()=>{await cmdSend('browser.close').catch(()=>{});setTimeout(()=>proc.kill(),500).unref()}
+  const quit=async()=>{const wait3=()=>new Promise(r=>setTimeout(r,3000));await Promise.race([cmdSend('browser.close').catch(()=>{}),wait3()]);await Promise.race([gone,wait3()])}
   return {send:cmdSend,version:s.capabilities.browserName+' '+s.capabilities.browserVersion,logs,quit}
 }
 export async function page(br,url,{width=1440,height=900}={}){
