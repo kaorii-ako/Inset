@@ -4,7 +4,7 @@
 
 The owner's plan has stages 0 to 6. Continue from the first one that is not done.
 
-1.0.0-beta was published as a pre-release on 24 December 2026, at https://github.com/kaorii-ako/inset-releases. The old public repository is private.
+1.0.0-beta was published as a pre-release on 24 December 2026, at https://github.com/kaorii-ako/inset-releases. The old public repository is private. The website is live at https://inset-two.vercel.app.
 
 A fix for sites that never answer the agent is committed but not released. It is meant for 1.0.0-beta.2.
 
@@ -12,9 +12,10 @@ To publish the next version: raise the version, write the changelog, run `npm ru
 
 Only the owner can do these:
 
-1. Back up the signing key, `~/.config/inset-release/signing-key.pem`.
-2. Try printing on paper and "Make default" on a real desktop.
-3. Do a trademark check on the name and logo.
+1. Upload the code to the private `inset-browser` repository, which is still empty. GitHub needs one more permission for the workflow files: `gh auth refresh -s workflow`, then `git push -u origin main`.
+2. Back up the signing key, `~/.config/inset-release/signing-key.pem`.
+3. Try printing on paper and "Make default" on a real desktop.
+4. Do a trademark check on the name and logo.
 
 | Stage | State |
 |---|---|

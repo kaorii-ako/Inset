@@ -21,7 +21,7 @@ No account. No cloud model. No telemetry.
 
 <sub>1.0.0-beta · AppImage for 64-bit Intel and AMD · 140 MB</sub>
 
-[Install](#install) · [Agent](#an-agent-that-stops-and-asks) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Changes](CHANGELOG.md) · [Report a bug](https://github.com/kaorii-ako/inset-releases/issues)
+[Website](https://inset-two.vercel.app) · [Install](#install) · [Agent](#an-agent-that-stops-and-asks) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Changes](CHANGELOG.md) · [Report a bug](https://github.com/kaorii-ako/inset-releases/issues)
 
 </div>
 
