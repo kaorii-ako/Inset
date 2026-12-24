@@ -122,8 +122,27 @@ export class CdpPage {
   snapshot = () => this.call<Snapshot>('read')
   describe = (ref: number) => this.call<Control>('describe', ref)
 
-  async open(url: string) {
-    const go = () => this.#cdp.send('Page.navigate', { url }) as Promise<{ errorText?: string; isDownload?: boolean }>
+  async open(url: string, held: () => boolean) {
+    let waiting = true
+    const late = async () => {
+      for (let spent = 0; waiting && spent < silentMs; await wait(100)) if (!held()) spent += 100
+      if (!waiting) return {}
+      this.#cdp.send('Page.stopLoading').catch(() => {})
+      throw new ActionError('The site did not answer')
+    }
+    const go = () => {
+      const opened = this.#cdp.send('Page.navigate', { url }) as Promise<{ errorText?: string; isDownload?: boolean }>
+      opened.catch(() => {})
+      return Promise.race([opened, late()])
+    }
+    try {
+      await this.#open(go)
+    } finally {
+      waiting = false
+    }
+  }
+
+  async #open(go: () => Promise<{ errorText?: string; isDownload?: boolean }>) {
     let { errorText, isDownload } = await go()
     if (errorText === 'net::ERR_ABORTED' && !isDownload) ({ errorText, isDownload } = await go())
     if (isDownload) throw new ActionError('That address is a file to download, not a page')

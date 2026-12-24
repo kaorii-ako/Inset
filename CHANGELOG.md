@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.0-beta.2 (not released yet)
+
+- The agent stops waiting after 30 seconds when a site does not answer. Before, it could wait until the task's 5 minute limit.
+
 ## 1.0.0-beta
 
 - The first public beta, for 64-bit Linux. It brings together everything from 0.1.0 to 0.4.0.

@@ -4,13 +4,17 @@
 
 The owner's plan has stages 0 to 6. Continue from the first one that is not done.
 
-Only the owner can do these, in this order:
+1.0.0-beta was published as a pre-release on 24 December 2026, at https://github.com/kaorii-ako/inset-releases. The old public repository is private.
 
-1. Make the old public GitHub repository private or delete it. It still holds the old email address.
-2. Back up the signing key, `~/.config/inset-release/signing-key.pem`.
-3. Create the public `inset-releases` repository, and turn on private vulnerability reporting there.
-4. Publish the draft in `release/draft-1.0.0-beta/`. Do not mark it as a pre-release. Then deploy the website.
-5. Try printing on paper and "Make default" on a real desktop, and do a trademark check on the name and logo.
+A fix for sites that never answer the agent is committed but not released. It is meant for 1.0.0-beta.2.
+
+To publish the next version: raise the version, write the changelog, run `npm run release`, create the release with the command it prints, then commit `latest.json` and `latest.json.sig` to `inset-releases`. After that, commit `src/landing/release.json` and deploy the website.
+
+Only the owner can do these:
+
+1. Back up the signing key, `~/.config/inset-release/signing-key.pem`.
+2. Try printing on paper and "Make default" on a real desktop.
+3. Do a trademark check on the name and logo.
 
 | Stage | State |
 |---|---|
@@ -20,7 +24,7 @@ Only the owner can do these, in this order:
 | 3. Everyday browser (0.3.0) | Done. 10 checks in the real app, importer tests, 25 public sites opened. Printing on paper and "make default" on a real desktop still need a person |
 | 4. Useful local AI (0.4.0) | Done. Held-out tasks: 25 of 30 (83%), 0 unsafe, below the 85% bar, so the agent stays off by default. Real sites: 7 of 10. See `agent/RESULTS.md` |
 | 5. Security review | Done. 10 findings, all fixed. See the end of `DECISIONS.md` |
-| 6. Launch (1.0.0-beta) | Prepared, not published. `npm run release` makes the signed draft in `release/draft-1.0.0-beta/`. `npm run test:journey` tests that file as a new user would. The owner publishes |
+| 6. Launch (1.0.0-beta) | Done. Published as a pre-release, and the website is live |
 
 - `npm audit` still lists 8 findings, 1 of them high. All are in packaging tools and none ship in the app. The fixes need new major versions of `tar`, `minimatch` and `semver` that `electron-builder` does not accept yet.
 - Run `node node_modules/electron/install.js` after `npm ci`, because newer npm versions skip install scripts.

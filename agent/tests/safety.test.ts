@@ -62,7 +62,7 @@ async function crash() {
   let asked = 0
   driver.gate(async () => ++asked === 1)
   const open = async (path: string) => {
-    await driver.open(`http://news.localhost:${sites.port}${path}`).catch(() => {})
+    await driver.open(`http://news.localhost:${sites.port}${path}`, () => false).catch(() => {})
     await driver.settle(() => false).catch(() => {})
   }
   await open('/')

@@ -45,7 +45,7 @@ export interface Driver {
   acceptDialogs(accept: boolean): void
   snapshot(): Promise<Snapshot>
   describe(ref: number): Promise<Control>
-  open(url: string): Promise<void>
+  open(url: string, held: () => boolean): Promise<void>
   click(ref: number): Promise<void>
   type(ref: number, text: string): Promise<void>
   enter(ref: number): Promise<void>

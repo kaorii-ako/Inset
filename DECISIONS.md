@@ -75,6 +75,7 @@
 - The signature is checked before anything is read from the file or downloaded. The AppImage is checked against the signed size and SHA-512 after the download and again just before it replaces the old one.
 - Releases go to a separate public repository that holds only the AppImage, the signed update file, checksums and notes. The planned name is `kaorii-ako/inset-releases`, set in `desktop/package/update-url.txt`.
 - Inset reads the signed `latest.json` from the main branch of the releases repository, and downloads the AppImage from the release it names. GitHub's own "latest" address skips pre-releases, so betas would never have updated. The file goes live only when it is committed there, after the release is up.
+- Peter Lowe's blocking list was removed before the first release, because its licence terms could not be confirmed.
 - Known limit: someone who controls the network can hide a new version, but cannot install an old or false one. The 30 day warning covers this, because it counts from the build date and needs no network.
 - The warning uses the age of the build. Electron ships security fixes every few weeks, so a build older than 30 days is almost certainly missing some.
 - Electron's own relaunch does not work from an AppImage. A small detached shell waits for the old copy to exit and starts the new one.
@@ -125,4 +126,3 @@ Not checked: name lookups from `dns-prefetch` and `preconnect` links, which do n
 
 - `tests/desktop/journey.test.ts` takes the packaged AppImage through the whole path in an empty home folder: website, download, checksum, first start, Chrome import, default browser, a link from another program, update check, restart, and a question about a page with the real model. It passed with GNOME and KDE settings and with a space in the folder name.
 - It found two bugs that the other tests could not see. "Make default" never worked on GNOME, because `xdg-settings` rejects a quoted program path. The menu icon pointed into the AppImage's temporary mount. The menu entry now uses a link and an icon in `~/.local/share/inset-browser`.
-- Until the first release is public, checking for updates says "The update server answered 404."

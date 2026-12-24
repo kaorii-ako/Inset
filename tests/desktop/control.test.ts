@@ -31,6 +31,7 @@ const pages: Record<string, string> = {
 const serve: Extra = (request, response) => {
   const url = new URL(request.url ?? '/', `http://${request.headers.host}`)
   if (!/^(safe|own)\./.test(url.hostname)) return false
+  if (url.pathname === '/silent') return true
   if (url.pathname === '/dot.svg') {
     response.writeHead(200, { 'content-type': 'image/svg+xml', 'cache-control': 'max-age=600' }).end(readFileSync('public/icon.svg'))
     return true
@@ -92,6 +93,14 @@ await check('a page with thousands of small images loads quickly', async () => {
   await ended()
   assert.equal((await agent()).steps[0]!.outcome, 'ok')
   assert.ok(Date.now() - started < 8000, `${Date.now() - started} ms`)
+})
+
+await check('a site that never answers does not hold the task', async () => {
+  await start(steps('/silent'))
+  await until('the task to end', async () => !['working', 'waiting'].includes((await agent()).status), 40_000)
+  const [step] = (await agent()).steps
+  assert.equal(step!.outcome, 'failed')
+  assert.match(step!.log.join(), /did not answer/)
 })
 
 await check('an approval given too fast is ignored, a later one works', async () => {

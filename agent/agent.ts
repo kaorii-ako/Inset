@@ -370,7 +370,7 @@ export class Agent {
           this.#agreed = site
         }
         this.#opening = site
-        await this.#act(() => driver.open(url))
+        await this.#act(() => driver.open(url, () => this.#held > 0))
         return 'ok'
       }
       case 'click':
