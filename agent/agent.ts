@@ -454,7 +454,7 @@ export class Agent {
         const reply = (await think(
           messagesFor({ ...this.#o, sites: [...this.#sites], history: this.#history, said: this.#said }, clean),
           actionSchema(snap, details),
-          AbortSignal.any([signal, AbortSignal.timeout(Math.max(1, left()))]),
+          AbortSignal.any([signal, AbortSignal.timeout(Math.max(1, left()) + 20)]),
         )) as Reply
         if (signal.aborted) return this.#end('stopped', 'Stopped')
         if (this.#stale) continue
