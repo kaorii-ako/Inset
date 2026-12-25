@@ -12,14 +12,14 @@ To publish the next version: raise the version, write the changelog, run `npm ru
 
 Only the owner can do these:
 
-1. Upload the code to the private `inset-browser` repository, which is still empty. GitHub needs one more permission for the workflow files: `gh auth refresh -s workflow`, then `git push -u origin main`.
+1. Upload the code to the private `Inset` repository. GitHub needs one more permission for the workflow files: `gh auth refresh -s workflow`, then `git push --force-with-lease -u origin main`. The force is needed once, because the history was rewritten. The empty `inset-browser` repository is not needed and can be deleted.
 2. Back up the signing key, `~/.config/inset-release/signing-key.pem`.
 3. Try printing on paper and "Make default" on a real desktop.
 4. Do a trademark check on the name and logo.
 
 | Stage | State |
 |---|---|
-| 0. Clean the repository | Done locally. Waiting for the owner: hide the old public repository, name a new private one, then push |
+| 0. Clean the repository | Done locally. The owner chose to keep the `Inset` repository, now private. Waiting for the push in item 1 above |
 | 1. Logo | Done. The owner chose option 1, green with a mint cut |
 | 2. Updates (0.2.0) | Done. 12 real update checks between two AppImages pass with `npm run test:update` |
 | 3. Everyday browser (0.3.0) | Done. 10 checks in the real app, importer tests, 25 public sites opened. Printing on paper and "make default" on a real desktop still need a person |
